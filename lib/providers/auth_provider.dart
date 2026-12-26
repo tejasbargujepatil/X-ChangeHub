@@ -50,6 +50,9 @@ class AuthProvider with ChangeNotifier {
     required String password,
     required String fullName,
     required String username,
+    List<String> learns = const [],
+    List<String> teaches = const [],
+    String? bio,
   }) async {
     try {
       _isLoading = true;
@@ -61,6 +64,9 @@ class AuthProvider with ChangeNotifier {
         password: password,
         fullName: fullName,
         username: username,
+        learns: learns,
+        teaches: teaches,
+        bio: bio,
       );
 
       _isLoading = false;

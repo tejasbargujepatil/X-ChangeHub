@@ -392,6 +392,7 @@ export async function handler(req: Request) {
             : 900;
         return reply(200, {
           uid,
+          sponsor: premium ? null : sponsor(),
           billingAccount: user,
           billingVerified: session.verified,
           billing: channels,
@@ -488,3 +489,23 @@ export async function handler(req: Request) {
   });
 }
 if (import.meta.main) Deno.serve(handler);
+
+function sponsor() {
+  try {
+    const { brand, headline, url, until } = JSON.parse(
+      Deno.env.get("XCH_SPONSOR") ?? "{}",
+    );
+    if (
+      typeof brand !== "string" || !brand.trim() || brand.length > 45 ||
+      typeof headline !== "string" || !headline.trim() ||
+      headline.length > 120 || !(Date.parse(until) > Date.now())
+    ) return null;
+    const link = new URL(url);
+    if (link.protocol !== "https:" || link.username || link.password) {
+      return null;
+    }
+    return { brand, headline, url: link.href };
+  } catch {
+    return null;
+  }
+}

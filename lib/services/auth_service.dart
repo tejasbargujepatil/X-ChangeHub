@@ -16,7 +16,14 @@ class AuthService {
 
   static bool validHandle(String handle) =>
       RegExp(r'^[a-zA-Z0-9_]{3,20}$').hasMatch(handle);
-  Future<UserModel> finishProfile(User user, String name, String handle) async {
+  Future<UserModel> finishProfile(
+    User user,
+    String name,
+    String handle, {
+    List<String> learns = const [],
+    List<String> teaches = const [],
+    String? bio,
+  }) async {
     final key = handle.trim().toLowerCase();
     if (!validHandle(key) || name.trim().isEmpty)
       throw Exception('Enter a name and a valid username.');
@@ -27,6 +34,9 @@ class AuthService {
       email: user.email ?? '',
       fullName: name.trim(),
       username: key,
+      skillsToLearn: learns,
+      skillsToTeach: teaches,
+      bio: bio,
       createdAt: DateTime.now(),
       lastActive: DateTime.now(),
     );
@@ -52,6 +62,9 @@ class AuthService {
     required String password,
     required String fullName,
     required String username,
+    List<String> learns = const [],
+    List<String> teaches = const [],
+    String? bio,
   }) async {
     final key = username.trim().toLowerCase();
     if (!validHandle(key))
@@ -68,7 +81,14 @@ class AuthService {
         password: password,
       );
       try {
-        return await finishProfile(result.user!, fullName, key);
+        return await finishProfile(
+          result.user!,
+          fullName,
+          key,
+          learns: learns,
+          teaches: teaches,
+          bio: bio,
+        );
       } catch (_) {
         await _auth.signOut();
         throw Exception(

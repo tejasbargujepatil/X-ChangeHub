@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'growth.dart';
@@ -9,9 +10,30 @@ class Prepaid extends ChangeNotifier {
   final Growth h;
   static const product = 'premium_30_days';
   static const enabled =
-      bool.fromEnvironment('XCH_PREPAID') && useSupabaseHub && !testRelease;
+      bool.fromEnvironment('XCH_PREPAID', defaultValue: kReleaseMode) &&
+      useSupabaseHub &&
+      !testRelease;
   bool get android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool? playPackage;
+  String get unavailableReason {
+    if (android && playPackage == false)
+      return 'This test APK cannot use Google Play checkout. Use the official XChangeHub build from Google Play when available.';
+    if (!enabled || (!android && !kIsWeb))
+      return 'Checkout is unavailable in this build.';
+    if (android && playPackage == null)
+      return 'Checking Google Play compatibility…';
+    if (h.data['billingVerified'] == false)
+      return 'Verify your email and sign in again to continue.';
+    if (!h.loaded || h.data['billingAccount'] is! String)
+      return 'Refresh to check your membership.';
+    if (!h.plans.any(isPremiumPlan))
+      return 'The 30-day plan is unavailable. Refresh to check again.';
+    return kIsWeb
+        ? 'Web payments are not yet enabled.'
+        : 'Google Play payments are not yet enabled.';
+  }
+
   bool get available =>
       enabled &&
       !h.demo &&
@@ -21,7 +43,7 @@ class Prepaid extends ChangeNotifier {
       h.data['billingVerified'] == true &&
       h.data['billingAccount'] is String &&
       h.plans.any(isPremiumPlan) &&
-      (android || kIsWeb) &&
+      ((android && playPackage == true) || kIsWeb) &&
       h.data['billing']?[kIsWeb ? 'web' : 'play'] == true;
   StreamSubscription<List<PurchaseDetails>>? sub;
   bool busy = false, closed = false;
@@ -32,8 +54,18 @@ class Prepaid extends ChangeNotifier {
     if (!closed) notifyListeners();
   }
 
-  void listen() {
-    if (sub != null || !enabled || !android || h.guest || h.demo) return;
+  Future<void> listen() async {
+    if (sub != null || !android || h.guest || h.demo) return;
+    try {
+      playPackage =
+          (await PackageInfo.fromPlatform()).packageName ==
+          'com.xchangehub.xchangehub';
+    } catch (_) {
+      playPackage = false;
+    }
+    if (closed) return;
+    notifyListeners();
+    if (!enabled || playPackage != true || sub != null) return;
     sub = InAppPurchase.instance.purchaseStream.listen((items) async {
       for (final p in items.where((e) => e.productID == product)) {
         switch (p.status) {
@@ -83,7 +115,8 @@ class Prepaid extends ChangeNotifier {
   Future<void> check() => run(() async {
     if (enabled && kIsWeb && h.data['billing']?['web'] == true)
       await h.request('prepaid', {'op': 'sync'});
-    if (enabled && android) await InAppPurchase.instance.restorePurchases();
+    if (enabled && android && playPackage == true)
+      await InAppPurchase.instance.restorePurchases();
     await refresh();
   });
   Future<void> buy() async {

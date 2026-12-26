@@ -252,6 +252,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               'Our app uses the following third-party services:',
             ),
 
+            _buildBulletPoint(context, 'Google AdMob may show one non-personalized banner on the Android Home screen for free members. Google may process IP addresses, device identifiers, ad interactions and diagnostics for ad delivery, measurement and fraud prevention. Where available, use Ad privacy options on Home to review your choices. Premium members do not see ads.'),
             _buildBulletPoint(context, 'Firebase (Google): For authentication, database, and cloud storage'),
             _buildBulletPoint(context, 'Firebase Cloud Messaging: For push notifications'),
 

@@ -1,3 +1,5 @@
+import '../growth/membership.dart';
+import '../../services/growth.dart';
 import '../xubi_tour.dart';
 import '../../core/design_system/scenes.dart';
 
@@ -16,6 +18,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final user = authProvider.currentUser;
+    final hub = context.watch<Growth?>();
 
     if (user == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -52,6 +55,11 @@ class ProfileScreen extends StatelessWidget {
       body: SingleChildScrollView(
         child: Column(
           children: [
+            if (hub != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: PlanCard(hub),
+              ),
             Container(
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               padding: const EdgeInsets.all(18),

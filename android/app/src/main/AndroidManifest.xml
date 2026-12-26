@@ -28,6 +28,10 @@
         android:icon="@mipmap/ic_launcher"
         tools:replace="android:label">
 
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-7287062357887439~8550285572"/>
+        <meta-data android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true"/>
         <activity android:name="io.agora.rtc2.extensions.MediaProjectionMgr$LocalScreenCaptureAssistantActivity"
             tools:node="remove"/>
         <service android:name="io.agora.rtc2.extensions.MediaProjectionMgr$LocalScreenSharingService"

@@ -29,6 +29,31 @@ class Member extends Growth {
 }
 
 void main() {
+  test(
+    'local app ID cannot offer Play purchases even with server sales enabled',
+    () {
+      final h = Member()
+        ..loaded = true
+        ..data = {
+          'billingVerified': true,
+          'billingAccount': 'member',
+          'billing': {'play': true},
+        }
+        ..plans = [
+          {'id': 'premium', 'days': 30, 'amount': 29900},
+        ];
+      h.billing.playPackage = false;
+      expect(h.billing.available, isFalse);
+      expect(h.billing.unavailableReason, contains('test APK'));
+      h.billing.playPackage = true;
+      if (const bool.fromEnvironment('XCH_PREPAID') && !testRelease)
+        expect(h.billing.available, isTrue);
+      h.data['billing']['play'] = false;
+      expect(h.billing.available, isFalse);
+      h.dispose();
+    },
+  );
+
   test('account changes clear access even if refresh fails', () async {
     final h = Member();
     await h.load();
@@ -53,10 +78,7 @@ void main() {
       await t.tap(locked);
       await t.pumpAndSettle();
       expect(find.text('₹299 / 30 days'), findsOneWidget);
-      expect(
-        find.textContaining('Purchases are currently closed'),
-        findsOneWidget,
-      );
+      expect(find.text(h.billing.unavailableReason), findsOneWidget);
       expect(t.takeException(), isNull);
     },
   );

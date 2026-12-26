@@ -36,10 +36,22 @@ class PlanCard extends StatelessWidget {
                 : 'Free plan · Upgrade',
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
-          subtitle: Text(
-            active ? 'Until ${expiry(h)}' : 'Premium · ₹299 for 30 days',
-          ),
-          trailing: const Icon(Icons.arrow_forward_rounded),
+          subtitle: active
+              ? Text('Until ${expiry(h)}')
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Premium · ₹299 for 30 days'),
+                    const SizedBox(height: 6),
+                    FilledButton.icon(
+                      onPressed: () => showPlan(context, h),
+                      icon: const Icon(Icons.workspace_premium_rounded),
+                      label: const Text('Get Premium'),
+                    ),
+                  ],
+                ),
+          trailing: active ? const Icon(Icons.arrow_forward_rounded) : null,
+          isThreeLine: !active,
         ),
       ),
     );
@@ -115,11 +127,7 @@ class Membership extends StatelessWidget {
                         ),
                       )
                     else if (!active)
-                      Text(
-                        h.data['billingVerified'] == false
-                            ? 'Verify your email and refresh to check availability.'
-                            : 'Purchases are currently closed. You can keep learning for free.',
-                      ),
+                      Text(billing.unavailableReason),
                     if (billing.status != null)
                       Semantics(liveRegion: true, child: Text(billing.status!)),
                     Wrap(

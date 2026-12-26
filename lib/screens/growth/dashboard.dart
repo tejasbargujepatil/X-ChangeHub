@@ -1,3 +1,4 @@
+import 'sponsor.dart';
 import 'membership.dart';
 import '../../core/design_system/scenes.dart';
 import 'package:flutter/material.dart';
@@ -158,7 +159,8 @@ void peers(BuildContext c, Growth h) =>
     push(c, h.guest ? GuestPeers(h) : const FindMatchesScreen());
 
 class Dashboard extends StatelessWidget {
-  const Dashboard(this.h, this.select, {super.key});
+  const Dashboard(this.h, this.select, {super.key, this.active = true});
+  final bool active;
   final Growth h;
   final ValueChanged<int> select;
   @override
@@ -291,6 +293,7 @@ class Dashboard extends StatelessWidget {
                 label: 'Open Learning hub',
                 onTap: () => select(2),
               ),
+              SponsorSlot(h, active: active),
             ],
           ),
         ),

@@ -52,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final pages = IndexedStack(
       index: index,
       children: [
-        Dashboard(hub, select),
+        Dashboard(hub, select, active: index == 0),
         if (!visited.contains(1))
           const SizedBox.shrink()
         else if (guest)
