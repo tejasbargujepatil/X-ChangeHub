@@ -68,7 +68,7 @@ android {
             if (previewBuild) applicationIdSuffix = ".preview"
         }
         release {
-            proguardFiles("firebase-registrars.pro", "xch-razorpay.pro")
+            proguardFiles("firebase-registrars.pro", "xch-razorpay.pro", "workmanager.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }

@@ -37,10 +37,12 @@ if "Success" not in device("install", "-r", args.apk):
     raise SystemExit("APK installation failed")
 for attempt in range(2):
     device("shell", "am", "force-stop", package)
-    device("shell", "am", "start", "-W", "-n",
+    device("shell", "am", "start", "-n",
            package + "/com.xchangehub.xchangehub.MainActivity")
     for _ in range(8):
         time.sleep(1)
+        if not device("shell", "pidof " + package + " || true"):
+            raise SystemExit("App exited during cold launch. Inspect the Android crash log.")
         raw = device("exec-out", "uiautomator", "dump", "/dev/tty")
         if "</hierarchy>" not in raw:
             continue
@@ -49,7 +51,14 @@ for attempt in range(2):
                   if node.get("package") == package for key in ("content-desc", "text")]
         if any("start XChangeHub" in label for label in labels):
             raise SystemExit("Startup error screen detected")
-        if any("Welcome Back!" in label for label in labels):
+        if "Step 1 of 7" in labels and "Skip" in labels:
+            for node in root.iter("node"):
+                if node.get("package") == package and node.get("content-desc") == "Skip":
+                    x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+                    device("shell", "input", "tap", str((x + right)//2), str((y + bottom)//2))
+                    break
+            continue
+        if any("welcome back" in label.casefold() for label in labels):
             break
     else:
         raise SystemExit("Sign-in screen did not appear")
