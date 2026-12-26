@@ -34,7 +34,7 @@ for attempt in range(25):
         ):
             print("Grafana dashboard and Prometheus self-scrape passed")
             break
-    except (URLError, TimeoutError, KeyError):
+    except (URLError, ConnectionError, TimeoutError, KeyError):
         pass
     time.sleep(3)
 else:
