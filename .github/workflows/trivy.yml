@@ -30,3 +30,20 @@ jobs:
         run: |
           image=$(docker compose -f monitoring/compose.yaml config --images "${{ matrix.target }}")
           docker run --rm "$TRIVY" image --image-src remote --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image"
+  monitoring-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify dashboard and data source on disposable volumes
+        run: |
+          sh monitoring/init.sh
+          export XCH_MONITORING_GID=$(id -g)
+          chmod 640 monitoring/runtime/{grafana,scrape,targets.json}
+          docker compose -f monitoring/compose.yaml up -d
+          python3 monitoring/check.py
+      - name: Remove disposable monitoring stack
+        if: always()
+        run: docker compose -f monitoring/compose.yaml down -v

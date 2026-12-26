@@ -33,3 +33,11 @@ The home screen creates tabs on first use and keeps them alive for later visits.
 ## Local health checks
 
 Start Docker Desktop before opening the local dashboards. Check http://localhost:9090/targets for both jobs. In Prometheus query `up`, `xch_connections` or `sum(xch_requests_5m)`. The graph page starts without a query. In Grafana open /d/xch-platform and choose the last 15 minutes. Empty latency is expected during periods without completed requests. The local stack cannot collect samples while this computer sleeps.
+
+### Monitoring image update
+
+Run `sh monitoring/init.sh` before Compose. It fetches the signed Grafana JSON API plugin 1.4.6 and checks its SHA-256. The dashboard uses Prometheus range queries over this connector. Use the Prometheus UI on port 9090 for interactive PromQL. Automatic plugin installation is disabled. The read-only plugin mount leaves older plugin files in the existing data volume inactive.
+
+Prometheus uses the upstream distroless main build e358251 (reports 3.17.0-rc.0), pinned for its patched Go runtime and networking library. Recheck stable releases before wider deployment. The data directory must be writable by UID 65532. When upgrading an existing volume owned by UID 65534, stop Prometheus, back up the volume and migrate its ownership before restarting. For Linux bind mounts, set XCH_MONITORING_GID to the dedicated monitoring group ID and grant that group read access to runtime/grafana, runtime/scrape and runtime/targets.json. Keep those files private.
+
+After startup run `python3 monitoring/check.py` to verify the provisioned dashboard and a real range query through Grafana.

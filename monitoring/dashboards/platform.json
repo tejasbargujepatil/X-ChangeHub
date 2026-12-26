@@ -9,7 +9,7 @@
       "title": "Scrape health",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -21,7 +21,79 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "up{job=\"prometheus\"}"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "Prometheus",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
+        },
+        {
+          "refId": "B",
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "up{job=\"xchangehub\"}"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "XChangeHub",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
@@ -36,7 +108,7 @@
       "title": "Requests per second \u00b7 five minute mean",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -48,7 +120,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "xch_requests_5m / 300"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "xch_requests_5m / 300"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "Requests per second \u00b7 five minute mean",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
@@ -63,7 +169,7 @@
       "title": "Server errors \u00b7 five minutes",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -75,7 +181,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "xch_errors_5m"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "xch_errors_5m"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "Server errors \u00b7 five minutes",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
@@ -90,7 +230,7 @@
       "title": "Mean response time",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -102,7 +242,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "xch_elapsed_ms_5m / xch_requests_5m"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "xch_elapsed_ms_5m / xch_requests_5m"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "Mean response time",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
@@ -117,7 +291,7 @@
       "title": "Rate limited \u00b7 five minutes",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -129,7 +303,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "xch_limited_5m"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "xch_limited_5m"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "Rate limited \u00b7 five minutes",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
@@ -144,7 +352,7 @@
       "title": "AI output tokens \u00b7 five minutes",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -156,7 +364,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "xch_outputs_5m"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "xch_outputs_5m"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "AI output tokens \u00b7 five minutes",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
@@ -171,7 +413,7 @@
       "title": "Database size",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -183,7 +425,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "xch_database_bytes"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "xch_database_bytes"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "Database size",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
@@ -198,7 +474,7 @@
       "title": "Database connections",
       "type": "timeseries",
       "datasource": {
-        "type": "prometheus",
+        "type": "marcusolsson-json-datasource",
         "uid": "xch"
       },
       "gridPos": {
@@ -210,7 +486,41 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "xch_connections"
+          "method": "GET",
+          "urlPath": "/api/v1/query_range",
+          "params": [
+            [
+              "query",
+              "xch_connections"
+            ],
+            [
+              "start",
+              "$__unixEpochFrom()"
+            ],
+            [
+              "end",
+              "$__unixEpochTo()"
+            ],
+            [
+              "step",
+              "30"
+            ]
+          ],
+          "cacheDurationSeconds": 0,
+          "fields": [
+            {
+              "name": "Time",
+              "type": "time",
+              "jsonPath": "$.data.result[0].values[*][0]"
+            },
+            {
+              "name": "Database connections",
+              "type": "number",
+              "jsonPath": "$.data.result[0].values[*][1]"
+            }
+          ],
+          "body": "",
+          "headers": []
         }
       ],
       "fieldConfig": {
