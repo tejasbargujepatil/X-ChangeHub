@@ -1,0 +1,32 @@
+name: Trivy checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '27 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [repository, prometheus, grafana]
+    env:
+      TRIVY: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check repository dependencies and configuration
+        if: matrix.target == 'repository'
+        run: docker run --rm -v "$PWD:/repo:ro" "$TRIVY" fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 /repo
+      - name: Check pinned monitoring images
+        if: matrix.target != 'repository'
+        run: |
+          image=$(docker compose -f monitoring/compose.yaml config --images "${{ matrix.target }}")
+          docker run --rm "$TRIVY" image --image-src remote --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image"

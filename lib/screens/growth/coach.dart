@@ -608,6 +608,10 @@ class _CoachState extends State<CareerCoach> {
                   spacing: 14,
                   children: [
                     Text('${s["remaining"]} tokens available'),
+                    if (s['sessionLimit'] != null)
+                      Text(
+                        '${s["freeChat"] == true ? "Day" : "8 hours"} · ${s["sessionLeft"]}/${s["sessionLimit"]}',
+                      ),
                     if (s['weekLimit'] != null)
                       Text('Week · ${s["weekLeft"]}/${s["weekLimit"]}'),
                   ],

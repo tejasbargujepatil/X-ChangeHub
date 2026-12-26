@@ -4,7 +4,7 @@ module.exports=async(db,b,c)=>{
  const staff=(cmd,verified=true,uid='staff')=>run('ops_control($1,$2,$3,$4)',uid,'admin@example.invalid',verified,cmd);
  const view=()=>staff({action:'operations'});
  const coach=(id,cmd)=>run('coach_session($1,$2)',id,cmd);
- const cmd={action:'policy',target:'ai',enabled:false,revision:1};
+ const cmd={action:'policy',target:'ai',enabled:false,revision:2};
  const begin={op:'begin',kind:'chat'};
  await db.exec('reset role;set role authenticated');
  await assert.rejects(staff(cmd),/permission denied/);
@@ -15,13 +15,13 @@ module.exports=async(db,b,c)=>{
  assert.equal((await staff(cmd)).policy.ai,false);
  assert.equal((await coach(c,begin)).paused,true);
  assert.equal((await staff(cmd)).conflict,true);
- await staff({...cmd,enabled:true,revision:2});
- assert.equal((await staff({...cmd,revision:3,target:'checkout'})).policy.checkout,false);
+ await staff({...cmd,enabled:true,revision:3});
+ assert.equal((await staff({...cmd,revision:4,target:'checkout'})).policy.checkout,false);
  assert.equal(await run('ops_checkout()'),false);
- await staff({...cmd,revision:4,target:'checkout',enabled:true});
+ await staff({...cmd,revision:5,target:'checkout',enabled:true});
  const base=(await view()).usage.charged;
  const limit=base+180;
- await staff({action:'policy',target:'dailyLimit',limit,revision:5});
+ await staff({action:'policy',target:'dailyLimit',limit,revision:6});
  const a=await coach(c,begin);
  assert.equal(a.budget,180);
  assert.equal((await coach(b,begin)).limited,true);
@@ -35,8 +35,8 @@ module.exports=async(db,b,c)=>{
  assert.equal(u.charged,base+60);
  assert.equal(u.inputs,27);
  assert.equal(u.resets,4);
- await staff({action:'policy',target:'dailyLimit',limit:0,revision:6});
- let revision=7;
+ await staff({action:'policy',target:'dailyLimit',limit:0,revision:7});
+ let revision=8;
  const limitChange=async(target,limit)=>{
   const updated=await staff({action:'policy',target,limit,revision});
   assert.equal(updated.policy.revision,++revision);
@@ -55,7 +55,7 @@ module.exports=async(db,b,c)=>{
  await limitChange('free_week',5000);
  await limitChange('paid_session',170);
  assert.equal((await coach(b,{op:'view'})).sessionLimit,170);
- await limitChange('paid_session',1000);
+ await limitChange('paid_session',5000);
  await limitChange('paid_week',2500);
  assert.equal((await coach(b,{op:'view'})).weekLimit,2500);
  await limitChange('paid_week',9000);

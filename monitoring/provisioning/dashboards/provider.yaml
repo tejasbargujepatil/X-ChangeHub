@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: XChangeHub
+    type: file
+    options:
+      path: /var/lib/xch

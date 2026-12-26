@@ -3,7 +3,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Helper functions
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null &&
+        (!exists(/databases/$(database)/documents/memberControls/$(request.auth.uid)) ||
+         get(/databases/$(database)/documents/memberControls/$(request.auth.uid)).data.until <= request.time);
     }
     
     function isOwner(userId) {

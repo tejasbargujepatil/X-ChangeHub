@@ -1,0 +1,13 @@
+groups:
+  - name: xchangehub
+    rules:
+      - alert: XChangeHubScrapeDown
+        expr: up{job="xchangehub"} == 0 or absent(up{job="xchangehub"})
+        for: 3m
+        annotations:
+          summary: Check metrics endpoint, target configuration and credentials
+      - alert: XChangeHubServerErrors
+        expr: (sum(xch_errors_5m) / sum(xch_requests_5m) > 0.02) and sum(xch_requests_5m) >= 50
+        for: 5m
+        annotations:
+          summary: More than 2% of instrumented requests returned server errors

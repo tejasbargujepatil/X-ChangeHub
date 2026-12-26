@@ -1,3 +1,4 @@
+import 'membership.dart';
 import '../../core/design_system/scenes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -194,6 +195,7 @@ class Dashboard extends StatelessWidget {
                 action: 'Discover Peers',
                 tap: () => peers(c, h),
               ),
+              PlanCard(h),
               const SizedBox(height: 14),
               Material(
                 color: midnight,

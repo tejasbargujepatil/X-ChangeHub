@@ -1,3 +1,4 @@
+import { suspension } from "../_shared/study.ts";
 import { api, cors, identity, project, reply } from "../_shared/firebase.ts";
 import { importPKCS8, SignJWT } from "npm:jose@6.1.3";
 const url = Deno.env.get("SUPABASE_URL");
@@ -110,6 +111,11 @@ export async function handler(req: Request) {
   }
   const { uid, email, verified, token } = actor;
   try {
+    const [link] = await api(
+      "/rest/v1/identity_map?select=user_id&firebase_uid=eq." +
+        encodeURIComponent(uid),
+    );
+    if (link && await suspension(link.user_id)) return reply(423);
     if (b?.action === "register") {
       if (
         typeof b.token !== "string" ||

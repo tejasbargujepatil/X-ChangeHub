@@ -113,6 +113,8 @@ class _Gate extends State<AccountGate> {
               Text(
                 verify
                     ? 'Verify your admin email'
+                    : access == 'suspended'
+                    ? 'Account restricted. Contact support.'
                     : 'Unable to check your account',
                 style: Theme.of(c).textTheme.titleLarge,
               ),
@@ -192,7 +194,16 @@ class _Console extends State<StaffConsole> {
     bool saved = false;
     try {
       if (action != null) {
-        await widget.request(action, args);
+        final outcome = await widget.request(action, args);
+        if (outcome['syncPending'] == true && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Saved in Supabase. Firestore access update failed. Retry access sync from Members.',
+              ),
+            ),
+          );
+        }
         saved = true;
       }
       final result = await widget.request('dashboard');
@@ -221,25 +232,85 @@ class _Console extends State<StaffConsole> {
               padding: const EdgeInsets.all(16),
               child: Text('Premium until ${dateLabel(u['expires'])}'),
             ),
-          for (final days in [7, 30, 90])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(d, -3),
+            child: const Text('Retry access sync'),
+          ),
+          if (u['removed'] == true || u['restricted'] != null)
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(d, days),
-              child: Text(
-                '${u['premium'] ? 'Extend' : 'Grant'} Premium · $days days',
-              ),
+              onPressed: () => Navigator.pop(d, -2),
+              child: const Text('Restore account access'),
             ),
-          if (u['premium'])
+          if (u['removed'] != true) ...[
+            for (final days in [1, 5, 7, 30])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(d, -100 - days),
+                child: Text('Restrict access · $days days'),
+              ),
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(d, 0),
+              onPressed: () => Navigator.pop(d, -1),
               child: const Text(
-                'End Premium now',
+                'Delete account',
                 style: TextStyle(color: Colors.red),
               ),
             ),
+            for (final days in [7, 30, 90])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(d, days),
+                child: Text(
+                  '${u['premium'] ? 'Extend' : 'Grant'} Premium · $days days',
+                ),
+              ),
+            if (u['premium'])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(d, 0),
+                child: const Text(
+                  'End Premium now',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+          ],
         ],
       ),
     );
     if (choice == null || !mounted) return;
+    if (choice == -3) {
+      await load('syncMember', {'id': u['id']});
+      return;
+    }
+    if (choice < 0) {
+      final action = choice == -1
+          ? 'removeMember'
+          : choice == -2
+          ? 'restoreMember'
+          : 'restrictMember';
+      final days = -choice - 100;
+      final description = choice == -1
+          ? 'Soft-delete this account? App access will be blocked until restored. Records and identity are retained.'
+          : choice == -2
+          ? 'Restore access? Any separate safety suspension remains active.'
+          : 'Restrict app access for $days days? Longer restrictions stay in effect.';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text(u['email']),
+          content: Text(description),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Confirm'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted)
+        await load(action, {'id': u['id'], if (days > 0) 'days': days});
+      return;
+    }
     final yes = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
@@ -271,7 +342,14 @@ class _Console extends State<StaffConsole> {
       context,
     ).push<Data>(MaterialPageRoute(builder: (_) => StaffEditor(item, ticket)));
     if (result != null && mounted)
-      await load(ticket ? 'reply' : 'save', result);
+      await load(
+        ticket
+            ? 'reply'
+            : result.remove('delete') == true
+            ? 'deleteMaterial'
+            : 'save',
+        result,
+      );
   }
 
   @override
@@ -559,6 +637,26 @@ class _Editor extends State<StaffEditor> {
     'Training',
     'Announcement',
   ];
+  void submit(BuildContext c, bool ticket, bool publish) {
+    if (!form.currentState!.validate()) return;
+    form.currentState!.save();
+    Navigator.pop(c, <String, dynamic>{
+      if (row['id'] != null) 'id': row['id'],
+      if (ticket) ...{
+        'reply': row['reply'],
+        'status': toggle ? 'Resolved' : 'Open',
+      } else ...{
+        for (final k in ['kind', 'title', 'details', 'url', 'starts_at'])
+          k: row[k],
+        'published': publish,
+        if (row['bookable'] == true) ...{
+          for (final key in ['bookable', 'capacity', 'amount_paise'])
+            key: row[key],
+        },
+      },
+    });
+  }
+
   Widget field(String key, String label, int max, {int lines = 1}) => Padding(
     padding: const EdgeInsets.only(top: 16),
     child: TextFormField(
@@ -664,44 +762,66 @@ class _Editor extends State<StaffEditor> {
                 },
               ),
             ],
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                ticket ? 'Mark resolved' : 'Publish to Premium members',
+            if (ticket)
+              SwitchListTile(
+                title: const Text('Mark resolved'),
+                value: toggle,
+                onChanged: (v) => setState(() => toggle = v),
               ),
-              value: toggle,
-              onChanged: (v) => setState(() => toggle = v),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!form.currentState!.validate()) return;
-                form.currentState!.save();
-                Navigator.pop(c, <String, dynamic>{
-                  if (row['id'] != null) 'id': row['id'],
-                  if (ticket) ...{
-                    'reply': row['reply'],
-                    'status': toggle ? 'Resolved' : 'Open',
-                  } else ...{
-                    for (final k in [
-                      'kind',
-                      'title',
-                      'details',
-                      'url',
-                      'starts_at',
-                    ])
-                      k: row[k],
-                    'published': toggle,
+            if (ticket)
+              FilledButton(
+                onPressed: () => submit(c, true, false),
+                child: const Text('Save response'),
+              )
+            else ...[
+              FilledButton(
+                onPressed: () => submit(c, false, true),
+                child: Text(
+                  row['published'] == true
+                      ? 'Update published content'
+                      : 'Publish',
+                ),
+              ),
+              OutlinedButton(
+                onPressed: () => submit(c, false, false),
+                child: Text(
+                  row['published'] == true
+                      ? 'Unpublish and save draft'
+                      : row['id'] == null
+                      ? 'Save draft'
+                      : 'Update draft',
+                ),
+              ),
+              if (row['id'] != null)
+                TextButton.icon(
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete content'),
+                  onPressed: () async {
+                    final yes = await showDialog<bool>(
+                      context: c,
+                      builder: (d) => AlertDialog(
+                        title: const Text('Delete content?'),
+                        content: Text(row['title']),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(d),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(d, true),
+                            child: const Text('Delete'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (yes == true && c.mounted)
+                      Navigator.pop(c, <String, dynamic>{
+                        'id': row['id'],
+                        'delete': true,
+                      });
                   },
-                });
-              },
-              child: Text(
-                ticket
-                    ? 'Save response'
-                    : toggle
-                    ? 'Publish'
-                    : 'Save draft',
-              ),
-            ),
+                ),
+            ],
           ],
         ),
       ),

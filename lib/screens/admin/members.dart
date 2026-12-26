@@ -142,7 +142,11 @@ class _Directory extends State<MemberDirectory> {
                         : u['name'],
                   ),
                   subtitle: Text(
-                    '${u["email"]}\n${u["premium"] == true ? "Premium until ${widget.format(u["expires"])}" : "Free"}',
+                    '${u["removed"] == true
+                        ? "Deleted · "
+                        : u["restricted"] != null
+                        ? "Restricted until ${widget.format(u["restricted"])} · "
+                        : ""}${u["email"]}\n${u["premium"] == true ? "Premium until ${widget.format(u["expires"])}" : "Free"}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: widget.open == null ? null : () => widget.open!(u),

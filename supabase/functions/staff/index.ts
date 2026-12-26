@@ -1,3 +1,4 @@
+import { syncMember } from "./sync.ts";
 import { observe } from "../_shared/operations.ts";
 import { suspension } from "../_shared/study.ts";
 import { api, cors, identity, reply } from "../_shared/firebase.ts";
@@ -15,10 +16,17 @@ export async function handler(req: Request) {
   } catch {
     return reply(400);
   }
+  const manage = [
+    "syncMember",
+    "removeMember",
+    "restoreMember",
+    "restrictMember",
+    "deleteMaterial",
+  ].includes(command?.action);
   const review = ["cases", "clip", "decide", "challenge", "publishChallenge"]
     .includes(command?.action);
   if (
-    !review &&
+    !manage && !review &&
     ![
       "operations",
       "acknowledge",
@@ -49,6 +57,18 @@ export async function handler(req: Request) {
   }
   return observe("Admin", start, async () => {
     try {
+      if (command.action === "access") {
+        const gate = await api("/rest/v1/rpc/startup_access", "POST", {
+          p_uid: session.uid,
+          p_email: session.email,
+          p_verified: session.verified,
+        });
+        if (
+          gate.access === "admin" &&
+          Deno.env.get("XCH_ADMIN_REQUIRE_TOTP") === "true" && !session.totp
+        ) return reply(200, { access: "mfa" });
+        return reply(200, gate);
+      }
       const [link] = await api(
         "/rest/v1/identity_map?select=user_id&firebase_uid=eq." + session.uid,
       );
@@ -90,14 +110,7 @@ export async function handler(req: Request) {
         ) return reply(400);
       }
       if (Deno.env.get("XCH_ADMIN_REQUIRE_TOTP") === "true" && !session.totp) {
-        if (command.action !== "access") return reply(403);
-        const gate = await api("/rest/v1/rpc/staff_console", "POST", {
-          p_uid: session.uid,
-          p_email: session.email,
-          p_verified: session.verified,
-          p_command: { action: "access" },
-        });
-        return reply(200, gate.access === "admin" ? { access: "mfa" } : gate);
+        return reply(403);
       }
       const reset = command.action === "resetTokens";
       if (reset && (!link || !session.verified)) return reply(403);
@@ -108,9 +121,11 @@ export async function handler(req: Request) {
           !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(command.id))
       ) return reply(400);
       const result = await api(
-        ["operations", "acknowledge", "resolve", "policy"].includes(
-            command.action,
-          )
+        manage
+          ? "/rest/v1/rpc/staff_manage"
+          : ["operations", "acknowledge", "resolve", "policy"].includes(
+              command.action,
+            )
           ? "/rest/v1/rpc/ops_control"
           : reset
           ? "/rest/v1/rpc/reset_mentor_usage"
@@ -125,6 +140,27 @@ export async function handler(req: Request) {
       );
       if (command.action !== "access" && result.access !== "admin") {
         return reply(403);
+      }
+      if (command.action === "dashboard" && result.users?.length) {
+        const controls = await api(
+          "/rest/v1/member_controls?member=in.(" + result.users.map((u: any) =>
+            u.id
+          ).join(",") + ")",
+        );
+        for (const u of result.users) {
+          const control = controls.find((r: any) => r.member === u.id);
+          if (control?.removed) u.removed = true;
+          if (Date.parse(control?.restricted_until) > Date.now()) {
+            u.restricted = control.restricted_until;
+          }
+        }
+      }
+      if (manage && command.action !== "deleteMaterial") {
+        try {
+          await syncMember(command.id);
+        } catch {
+          return reply(200, { access: "admin", syncPending: true });
+        }
       }
       if (review) {
         if (!link || result.access !== "admin") return reply(403);

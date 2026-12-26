@@ -29,7 +29,7 @@ module.exports = async (db, member, other) => {
     assert.equal(after.stage,stage+1);
     assert.equal(after.progress.length,stage+1);
     assert.equal(after.lesson,null);
-    assert.equal(after.sessionLeft,1000-(stage+1)*160);
+    assert.equal(after.sessionLeft,5000-(stage+1)*160);
     assert.equal(after.weekLeft,9000-(stage+1)*160);
     const free=await call({op:'view'},other); assert.equal(free.freeChat,true); assert.equal(free.lesson,undefined); assert.equal(free.progress,undefined);
   }

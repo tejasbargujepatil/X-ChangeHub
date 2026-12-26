@@ -1,3 +1,4 @@
+import { channels, prepaid } from "../_shared/prepaid.ts";
 import { groupEvent } from "../_shared/group_events.ts";
 import { observe, service } from "../_shared/operations.ts";
 import { mentor, quiz, rewards } from "../_shared/coach.ts";
@@ -189,7 +190,8 @@ export async function handler(req: Request) {
     }
     try {
       const [event] = await api(
-        "/rest/v1/group_events?select=title,starts,mode,kind&state=eq.published&audience=eq.All&ends=gt.now&id=eq." + id,
+        "/rest/v1/group_events?select=title,starts,mode,kind&state=eq.published&audience=eq.All&ends=gt.now&id=eq." +
+          id,
       );
       return event ? reply(200, event) : reply(404);
     } catch {
@@ -219,7 +221,41 @@ export async function handler(req: Request) {
       const own = (table: string, extra = "") =>
         api("/rest/v1/" + table + "?user_id=eq." + user + extra);
       if (await suspension(user)) return reply(423);
-      if (body.action === "groupEvent") return await groupEvent(user, session, body);
+      if (body.action === "invite") {
+        if (!session.verified) return reply(403);
+        if (
+          body.code != null &&
+          (typeof body.code !== "string" || !/^[A-Z0-9]{12}$/.test(body.code))
+        ) return reply(400);
+        return reply(
+          200,
+          await api("/rest/v1/rpc/invite_points", "POST", {
+            actor: user,
+            invite: body.code ?? null,
+          }),
+        );
+      }
+      if (body.action === "bookIncluded") {
+        if (typeof body.id !== "string" || !/^[a-f0-9-]{36}$/i.test(body.id)) {
+          return reply(400);
+        }
+        return reply(
+          200,
+          await api("/rest/v1/rpc/start_purchase", "POST", {
+            actor: user,
+            product: body.id,
+            is_plan: false,
+            quoted: 0,
+            allow_test: false,
+          }),
+        );
+      }
+      if (body.action === "prepaid") {
+        return session.verified ? await prepaid(user, body) : reply(403);
+      }
+      if (body.action === "groupEvent") {
+        return await groupEvent(user, session, body);
+      }
       if (body.action === "callQuality") {
         const stats = quality(body);
         if (!stats) return reply(400);
@@ -315,7 +351,7 @@ export async function handler(req: Request) {
         premium = expires > Date.now();
       const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
       if (body.action === "account") {
-        const [plans, usage, items, paths, materials] = await Promise
+        const [plans, usage, items, paths, materials, daily] = await Promise
           .all([
             api(
               "/rest/v1/plans?active=eq.true&days=gt.0&select=id,title,days,amount:amount_paise",
@@ -330,6 +366,7 @@ export async function handler(req: Request) {
                 "/rest/v1/premium_materials?published=eq.true&order=updated_at.desc&select=kind,title,details,url,starts_at",
               )
               : [],
+            rewards(user, "visit").catch(() => null),
           ]);
         const catalog = items.map((v: any) => ({
           id: v.id,
@@ -355,11 +392,14 @@ export async function handler(req: Request) {
             : 900;
         return reply(200, {
           uid,
+          billingAccount: user,
+          billingVerified: session.verified,
+          billing: channels,
           premium,
           expires,
           remaining,
           plans,
-          daily: await rewards(user, "visit").catch(() => null),
+          daily,
           testCheckout: enabled && (!isolated || admin),
           adminSandbox: isolated,
           catalog,
@@ -370,17 +410,29 @@ export async function handler(req: Request) {
       if (body.action === "purchases") {
         return reply(
           200,
-          (await own("payments", "&order=created_at.desc")).map((p: any) => ({
-            id: p.id,
-            title: p.admin_trial
-              ? "Admin test · Premium"
-              : p.plan_id ?? "Booking",
-            amount: p.amount_paise,
-            state: p.state,
-            sandbox: p.sandbox,
-            expired: p.hold_until && Date.parse(p.hold_until) <= Date.now(),
-            created: Date.parse(p.created_at),
-          })),
+          [
+            ...(await own("prepaid_receipts")).map((p: any) => ({
+              id: p.id,
+              title: "Premium · " + p.provider,
+              amount: 29900,
+              state: "captured",
+              sandbox: false,
+              created: Date.parse(p.created_at),
+            })),
+            ...(await own("payments", "&order=created_at.desc")).map((
+              p: any,
+            ) => ({
+              id: p.id,
+              title: p.admin_trial
+                ? "Admin test · Premium"
+                : p.plan_id ?? "Booking",
+              amount: p.amount_paise,
+              state: p.state,
+              sandbox: p.sandbox,
+              expired: p.hold_until && Date.parse(p.hold_until) <= Date.now(),
+              created: Date.parse(p.created_at),
+            })),
+          ].sort((a, b) => b.created - a.created),
         );
       }
       if (!premium) return reply(403);

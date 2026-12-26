@@ -1,3 +1,6 @@
+import 'referrals.dart';
+import 'practice.dart';
+import 'membership.dart';
 import 'challenges.dart';
 import 'task_help.dart';
 import '../../services/studio.dart';
@@ -158,28 +161,32 @@ class Learn extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
               ],
-              if (!h.premium && (h.demo || !h.guest)) ...[
-                if (!h.demo)
-                  const ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.workspace_premium_rounded),
-                    title: Text('Premium · ₹299 for 30 days'),
-                    subtitle: Text(
-                      'Guided missions, AI mentoring and unlimited study time. No auto-renewal.',
-                    ),
+              PlanCard(h),
+              if (!h.premium &&
+                  (h.demo ||
+                      (!h.guest &&
+                          SessionCheckout.canCharge(h.data, plan: true)))) ...[
+                for (final plan in h.plans.where(isPremiumPlan).take(1))
+                  FilledButton(
+                    onPressed: () => buy(c, h, plan),
+                    child: Text('${plan["title"]} · ${price(plan)}'),
                   ),
-                if (!h.demo &&
-                    (!SessionCheckout.canCharge(h.data, plan: true) ||
-                        !h.plans.any(isPremiumPlan)))
-                  const Text('Purchases are closed during the free pilot.')
-                else
-                  for (final plan in h.plans.where(isPremiumPlan).take(1))
-                    FilledButton(
-                      onPressed: () => buy(c, h, plan),
-                      child: Text('${plan["title"]} · ${price(plan)}'),
-                    ),
               ],
               StudioGrid([
+                if (!h.demo && !h.guest && useSupabaseHub)
+                  (
+                    'Invite a friend',
+                    Icons.group_add_rounded,
+                    mint,
+                    () => push(c, Referrals(h)),
+                  ),
+                if (!h.demo && !h.guest && h.data['uid'] is String)
+                  (
+                    'Quick practice',
+                    Icons.psychology_alt_rounded,
+                    peach,
+                    () => push(c, Practice(h.data['uid'])),
+                  ),
                 if (!h.demo && useSupabaseHub)
                   (
                     'Skill challenges',
@@ -205,6 +212,19 @@ class Learn extends StatelessWidget {
                         : CareerCoach(h, startChat: true),
                   ),
                 ),
+                if (!h.premium && !h.demo && !h.guest)
+                  for (final feature in [
+                    'Career Studio',
+                    'Professional network',
+                    'Learning resources',
+                    'Priority support',
+                  ])
+                    (
+                      'Premium · $feature',
+                      Icons.lock_outline_rounded,
+                      lilac,
+                      () => showPlan(c, h),
+                    ),
                 if (h.premium) ...[
                   (
                     'Weekly plan',
@@ -292,10 +312,15 @@ class Learn extends StatelessWidget {
         joined = l['booked'] == true || l['hosting'] == true;
     final dates = (l['dates'] as List).map((d) => DateTime.parse(d).toLocal());
     final online = l['venue'] == '';
+    final included =
+        !h.demo && useSupabaseHub && (h.premium || l['amount'] == 0);
+    final cost = included
+        ? (h.premium ? 'Included in Premium' : 'Free')
+        : price(l);
     return tile(
       mentor ? Icons.person_outline : Icons.event_outlined,
       l['title'],
-      '${l["kind"]} · ${DateFormat.MMMd().add_jm().format(dates.first)}\n${joined ? "Registered" : price(l)} · ${online ? "Online" : l["venue"]}',
+      '${l["kind"]} · ${DateFormat.MMMd().add_jm().format(dates.first)}\n${joined ? "Registered" : cost} · ${online ? "Online" : l["venue"]}',
       () async {
         final go = await showDialog<bool>(
           context: c,
@@ -322,14 +347,34 @@ class Learn extends StatelessWidget {
                   : l['seats'] > 0 && dates.first.isAfter(DateTime.now()))
                 FilledButton(
                   onPressed: () => Navigator.pop(d, true),
-                  child: Text(joined ? 'Join room' : 'Book · ${price(l)}'),
+                  child: Text(joined ? 'Join room' : 'Book · $cost'),
                 ),
             ],
           ),
         );
         if (go == true && c.mounted) {
           if (!joined) {
-            await buy(c, h, l);
+            if (included) {
+              try {
+                final result = await h.request('bookIncluded', {'id': l['id']});
+                await h.load();
+                if (c.mounted)
+                  message(
+                    c,
+                    result['state'] == 'booked'
+                        ? 'Booking confirmed'
+                        : 'Could not reserve this seat. Check availability and your plan.',
+                  );
+              } catch (_) {
+                if (c.mounted)
+                  message(
+                    c,
+                    'Refresh your bookings to check this reservation.',
+                  );
+              }
+            } else {
+              await buy(c, h, l);
+            }
           } else {
             push(
               c,

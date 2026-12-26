@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'prepaid.dart';
 
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,7 +11,7 @@ const premiumPaise = 29900;
 bool isPremiumPlan(Map<String,dynamic> p) => p['id']=='premium' && p['amount']==premiumPaise && p['days']==30;
 const testRelease = bool.fromEnvironment("HUB_TEST_RELEASE");
 const preview = kDebugMode && bool.fromEnvironment('HUB_PREVIEW');
-const useSupabaseHub = !kIsWeb && String.fromEnvironment('STUDIO_ORIGIN') == '';
+const useSupabaseHub = String.fromEnvironment('STUDIO_ORIGIN') == '';
 const hubHost = String.fromEnvironment('XCH_SUPABASE_HOST',defaultValue:'upctrgobbtdcuedvgauo.supabase.co');
 final learningEndpoint = Uri.https(hubHost,'/functions/v1/learning');
 const modes = ['Theory','Practical','Real-world projects','Peer discussion'];
@@ -38,10 +40,13 @@ class Growth extends ChangeNotifier{
  String? session;
  late SharedPreferences prefs;
  late String key;
+ late final billing=Prepaid(this);
+ Timer? expiry;
+ int generation=0;
  bool closed=false;
- @override void dispose(){closed=true;super.dispose();}
+ @override void dispose(){closed=true;expiry?.cancel();billing.dispose();super.dispose();}
  void changed(){if(!closed)notifyListeners();}
- bool get premium=>data['premium']==true && (demo || (data['expires'] is int && data['expires'] > DateTime.now().millisecondsSinceEpoch));
+ bool get premium=>(demo || !guest) && data['premium']==true && (demo || (data['expires'] is int && data['expires'] > DateTime.now().millisecondsSinceEpoch));
  int get remaining=>data['remaining']??900;
  Data? get path=>data['path'];
  Future<void> save()async{
@@ -68,7 +73,21 @@ class Growth extends ChangeNotifier{
   if(identity!=owner)throw HubError('Account changed.');
   return jsonDecode(r.body);
  }
+ void scheduleExpiry(){
+  expiry?.cancel();
+  if(!premium || demo)return;
+  final left=DateTime.fromMillisecondsSinceEpoch(data['expires']).difference(DateTime.now());
+  // Browsers cap a single timeout at about 24 days.
+  const day=Duration(days:1);
+  expiry=Timer(left>day?day:left,(){
+   if(premium){scheduleExpiry();}else{changed();}
+  });
+ }
  Future<void> load()async{
+  final requestId=++generation;
+  if(!demo && data['uid']!=owner){
+   data={};plans=[];catalog=[];loaded=false;session=null;expiry?.cancel();
+  }
   error=null;
   try{
    if(demo){
@@ -93,8 +112,10 @@ class Growth extends ChangeNotifier{
    }else{
     if(useSupabaseHub){
      final Data account=await request('account');
+     if(closed || requestId!=generation)return;
      if(account['uid']!=owner)throw HubError('Sign in again.');
      data=account;
+     scheduleExpiry();
      plans=List<Data>.from(account['plans']??[]);
      catalog=List<Data>.from(account['catalog']??[]);
     }else{
@@ -107,7 +128,7 @@ class Growth extends ChangeNotifier{
     if(premium){final plan=await request('path');if(plan['result']!=null)data['path']=plan;}
     }
    }
-  }catch(e){error=e is HubError?e.message:'Could not refresh learning services.';}
+  }catch(e){if(requestId!=generation)return;error=e is HubError?e.message:'Could not refresh learning services.';}
   loaded=true;changed();
  }
  Future<void> simulate(String id)async{

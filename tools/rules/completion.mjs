@@ -31,3 +31,11 @@ for(const actor of ['a','b']){
  assert.equal(await commit(actor,batch({})),200);
 }
 console.log('PASS original denial, nonparticipant rejection, learner and teacher completion');
+const control=until=>({update:{name:db+'/memberControls/a',fields:{until:{timestampValue:until}}}});
+const touch=()=>commit('a',[write('users/a',{completedExchanges:2},true)]);
+assert.equal(await commit(null,[control('2099-01-01T00:00:00Z')]),200);
+assert.equal(await touch(),403);
+assert.equal(await commit('a',[control('2000-01-01T00:00:00Z')]),403);
+assert.equal(await commit(null,[control('2000-01-01T00:00:00Z')]),200);
+assert.equal(await touch(),200);
+console.log('PASS restricted and restored member');

@@ -17,12 +17,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int index = 0;
+  final visited = <int>{0};
   late final Growth hub;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     hub = widget.guest ? Growth(true) : context.read<Growth>();
+    hub.billing.listen();
     hub.load();
   }
 
@@ -40,7 +42,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void select(int i) => setState(() => index = i);
+  void select(int i) => setState(() {
+    visited.add(i);
+    index = i;
+  });
   @override
   Widget build(BuildContext context) {
     final guest = widget.guest;
@@ -48,10 +53,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       index: index,
       children: [
         Dashboard(hub, select),
-        if (guest) GuestPeers(hub) else const ExchangesScreen(),
-        Learn(hub),
-        if (guest) GuestMarket(hub) else const MarketplaceScreen(),
-        if (guest) GuestAccount(hub) else const ProfileScreen(),
+        if (!visited.contains(1))
+          const SizedBox.shrink()
+        else if (guest)
+          GuestPeers(hub)
+        else
+          const ExchangesScreen(),
+        if (!visited.contains(2)) const SizedBox.shrink() else Learn(hub),
+        if (!visited.contains(3))
+          const SizedBox.shrink()
+        else if (guest)
+          GuestMarket(hub)
+        else
+          const MarketplaceScreen(),
+        if (!visited.contains(4))
+          const SizedBox.shrink()
+        else if (guest)
+          GuestAccount(hub)
+        else
+          const ProfileScreen(),
       ],
     );
     return LayoutBuilder(

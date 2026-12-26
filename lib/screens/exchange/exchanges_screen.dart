@@ -1,3 +1,4 @@
+import '../growth/practice.dart';
 import 'find_matches_screen.dart';
 import '../growth/events.dart';
 import '../../core/design_system/scenes.dart';
@@ -403,6 +404,25 @@ class _ExchangesScreenState extends State<ExchangesScreen>
                     ),
                   ),
                 ],
+              ),
+            if (isActive)
+              TextButton.icon(
+                icon: const Icon(Icons.groups_outlined),
+                label: const Text('Partner practice · 3 rounds'),
+                onPressed: () {
+                  final uid = FirebaseAuth.instance.currentUser?.uid;
+                  if (uid != null)
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => Practice(
+                          uid,
+                          exchange: exchange.id,
+                          skill: exchange.skillRequested,
+                        ),
+                      ),
+                    );
+                },
               ),
             if (isActive)
               Row(

@@ -27,10 +27,14 @@ void main(){
  expect(writes.single['status'],'Resolved');
  await tap('Members');await tap('Tester');await tap('Grant Premium · 30 days');
  expect(writes.length,1);await tap('Confirm');expect(writes.last['days'],30);
+ await tap('Tester');await tap('Restrict access · 5 days');await tap('Confirm');
+ expect(writes.last['action'],'restrictMember');expect(writes.last['days'],5);
+ await tap('Tester');await tap('Delete account');await tap('Cancel');
+ expect(writes.last['action'],'restrictMember');
  await tap('Content');await tap('New content');
  await t.enterText(find.byType(TextFormField).at(0),'Flutter');
  await t.enterText(find.byType(TextFormField).at(1),'A guide');
- await tap('Publish to Premium members');await tap('Publish');
+ await tap('Publish');
  expect(writes.last['kind'],'Resource');expect(writes.last['published'],true);
  });
 }

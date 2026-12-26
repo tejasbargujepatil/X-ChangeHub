@@ -1,0 +1,4 @@
+project_id = "xchangehub"
+
+[db.migrations]
+enabled = true
