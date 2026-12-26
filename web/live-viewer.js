@@ -72,9 +72,13 @@
             const tile=el('div',grid,'min-height:0;min-width:0;overflow:hidden');
             tiles.set(u.uid,tile);layout();
             u.videoTrack.play(tile,{fit:'contain'});
+            // Allow temporary audio-only playback on a congested downlink.
+            if(client.setStreamFallbackOption) {
+              try { await client.setStreamFallbackOption(u.uid,2); } catch {}
+            }
           }catch{if(!closed)status.textContent='Stream interrupted. Leave and rejoin.';}
         });
-        await client.setClientRole('audience');
+        await client.setClientRole('audience',{level:2});
         if(closed)return;
         await client.join(g.appId,g.channel,g.token,g.rtcUid);
         if(closed)await client.leave();else layout();

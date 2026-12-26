@@ -32,6 +32,7 @@ VideoEncoderConfiguration streamEncoder(int height, bool wide) {
       height: wide ? short : long,
     ),
     frameRate: 30,
+    degradationPreference: DegradationPreference.maintainFramerate,
     orientationMode: wide
         ? OrientationMode.orientationModeFixedLandscape
         : OrientationMode.orientationModeFixedPortrait,
@@ -71,6 +72,8 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
   String actual = '';
   bool get unlimited =>
       stage || widget.h.premium || ['mentor', 'event'].contains(widget.kind);
+  String audioTiming = "";
+  String get audioTimingLabel => audioTiming.isEmpty ? '' : '\n$audioTiming';
   bool get audience => (stage || widget.kind == 'event') && !widget.host;
   @override
   void initState() {
@@ -145,6 +148,15 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
           onUserOffline: (_, uid, reason) {
             if (!stopped) setState(() => remote.remove(uid));
           },
+          onRemoteAudioStats: (_, stats) {
+            if (!audience || stopped || !mounted) return;
+            final network = stats.networkTransportDelay;
+            final buffer = stats.jitterBufferDelay;
+            if (network == null || buffer == null || network < 0 || buffer < 0)
+              return;
+            final timing = 'Audio network ${network}ms · Buffer ${buffer}ms';
+            if (audioTiming != timing) setState(() => audioTiming = timing);
+          },
           onLocalVideoStats: (_, source, stats) {
             final w = stats.encodedFrameWidth ?? 0,
                 h = stats.encodedFrameHeight ?? 0;
@@ -157,6 +169,14 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
       );
       await rtc.enableVideo();
       if (audience) {
+        // Keep speech available if the connection cannot sustain video.
+        try {
+          await rtc.setRemoteSubscribeFallbackOption(
+            StreamFallbackOptions.streamFallbackOptionAudioOnly,
+          );
+        } on AgoraRtcException {
+          // Older devices can continue with the normal subscription.
+        }
         await rtc.enableLocalAudio(false);
         await rtc.enableLocalVideo(false);
       } else {
@@ -170,6 +190,9 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
         channelId: channel!,
         uid: grant['rtcUid'],
         options: ChannelMediaOptions(
+          audienceLatencyLevel: audience
+              ? AudienceLatencyLevelType.audienceLatencyLevelUltraLowLatency
+              : null,
           clientRoleType: audience
               ? ClientRoleType.clientRoleAudience
               : ClientRoleType.clientRoleBroadcaster,
@@ -439,7 +462,7 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
                       simulated
                           ? 'TEST · ${audience ? "Audience preview" : "Local camera only"} · No call'
                           : audience
-                          ? 'Viewer · Camera and microphone off'
+                          ? 'Viewer · Camera and microphone off$audioTimingLabel'
                           : '${stage ? "Presenter" : "Study session"} · ${actual.isEmpty ? "Connecting" : actual}',
                       style: const TextStyle(color: Colors.white70),
                     ),

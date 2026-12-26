@@ -9,13 +9,13 @@ const assert=require('node:assert/strict');
  await p.addScriptTag({path:'web/live-viewer.js'});
  await p.evaluate(async()=>{
  const handlers={};
- window.AgoraRTC={createClient(){return {on:(k,f)=>handlers[k]=f,subscribe:async()=>{},setClientRole:async r=>window.role=r,join:async()=>{},leave:async()=>window.left=true,renewToken:async()=>window.renewed=true}}};
+ window.AgoraRTC={createClient(){return {on:(k,f)=>handlers[k]=f,subscribe:async()=>{},setClientRole:async (r,o)=>{window.role=r;window.level=o.level},setStreamFallbackOption:async(uid,n)=>window.fallback=[uid,n],join:async()=>{},leave:async()=>window.left=true,renewToken:async()=>window.renewed=true}}};
  window.player=xchViewer(document.querySelector('main'));
  await player.join(JSON.stringify({host:false,live:true}));
  await handlers['user-published']({uid:3,videoTrack:{play:(el,opts)=>{window.mode=opts.fit;el.append(document.createElement('video'))}}},'video');
  await player.renew('fixture');
  });
- assert.deepEqual(await p.evaluate(()=>[role,mode,renewed]),['audience','contain',true]);
+ assert.deepEqual(await p.evaluate(()=>[role,mode,renewed,level,fallback]),['audience','contain',true,2,[3,2]]);
  for(const [width,height] of [[360,800],[1280,720],[1920,1080],[800,360]]){
  await p.setViewportSize({width,height});
  await p.getByText('Fullscreen',{exact:true}).click();
