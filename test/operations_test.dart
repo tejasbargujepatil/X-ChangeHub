@@ -8,12 +8,13 @@ void main(){
  addTearDown(()=>t.binding.setSurfaceSize(null));
  Future<Data> read(String action,[Data args=const {}])async{
  expect(action,'operations');
- return {'at':'2026-12-19T00:00:00Z','bytes':100000,'connections':5,'services':<Data>[
+ return {'at':'2026-12-19T00:00:00Z','prepaid':<String,dynamic>{'play':2,'web':1,'members':2},'bytes':100000,'connections':5,'services':<Data>[
  if(args['minutes']==1440){'service':'AI generation','requests':2,'errors':1,'limited':0,'rejected':0,'inputs':50,'outputs':34,'average':20,'peak':30,'latest':'2026-12-19T00:00:00Z'}
  ]};}
  await t.pumpWidget(MaterialApp(home:Operations(read)));
  await t.pumpAndSettle();
  expect(find.text('No traffic recorded'),findsOneWidget);
+ expect(find.text('₹897 at list price'),findsOneWidget);
  await t.tap(find.text('24 hours'));
  await t.pumpAndSettle();
  expect(find.textContaining('50.0%'),findsOneWidget);

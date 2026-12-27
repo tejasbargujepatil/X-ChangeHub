@@ -72,6 +72,39 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
   String actual = '';
   bool get unlimited =>
       stage || widget.h.premium || ['mentor', 'event'].contains(widget.kind);
+  bool audioOnly = false, switchingAudio = false;
+  Future<void> toggleAudioOnly() async {
+    final rtc = engine;
+    if (!audience ||
+        !stage ||
+        !connected ||
+        stopped ||
+        switchingAudio ||
+        rtc == null)
+      return;
+    final next = !audioOnly;
+    setState(() => switchingAudio = true);
+    try {
+      await rtc.updateChannelMediaOptions(
+        ChannelMediaOptions(
+          autoSubscribeVideo: !next,
+          autoSubscribeAudio: true,
+          publishCameraTrack: false,
+          publishMicrophoneTrack: false,
+        ),
+      );
+      if (mounted && !stopped) setState(() => audioOnly = next);
+    } catch (_) {
+      if (mounted && !stopped) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not change video. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => switchingAudio = false);
+    }
+  }
+
   String audioTiming = "";
   String get audioTimingLabel => audioTiming.isEmpty ? '' : '\n$audioTiming';
   bool get audience => (stage || widget.kind == 'event') && !widget.host;
@@ -425,6 +458,14 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
           ? null
           : AppBar(
               actions: [
+                if (stage && connected && !stopped && audience)
+                  IconButton(
+                    tooltip: audioOnly ? 'Show video' : 'Audio only',
+                    onPressed: switchingAudio ? null : toggleAudioOnly,
+                    icon: Icon(
+                      audioOnly ? Icons.ondemand_video : Icons.headphones,
+                    ),
+                  ),
                 if (stage && connected && !stopped)
                   if (audience)
                     IconButton(
@@ -502,6 +543,18 @@ class _StudyRoomState extends State<StudyRoom> with WidgetsBindingObserver {
                                       child: Text(
                                         'Waiting for the host',
                                         style: TextStyle(color: Colors.white),
+                                      ),
+                                    )
+                                  : stage && audience && audioOnly
+                                  ? Center(
+                                      child: TextButton.icon(
+                                        onPressed: switchingAudio
+                                            ? null
+                                            : toggleAudioOnly,
+                                        icon: const Icon(Icons.headphones),
+                                        label: const Text(
+                                          'Audio only · Show video',
+                                        ),
                                       ),
                                     )
                                   : stage &&

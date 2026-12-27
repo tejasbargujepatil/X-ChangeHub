@@ -16,6 +16,17 @@ class Prepaid extends ChangeNotifier {
   bool get android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool? playPackage;
+
+  static ProductDetails? verifiedPlan(List<ProductDetails> products) {
+    if (products.length != 1) return null;
+    final p = products.single;
+    if (p.id != product ||
+        p.currencyCode != 'INR' ||
+        p.rawPrice != premiumPaise / 100)
+      return null;
+    return p;
+  }
+
   String get unavailableReason {
     if (android && playPackage == false)
       return 'This test APK cannot use Google Play checkout. Use the official XChangeHub build from Google Play when available.';
@@ -112,19 +123,27 @@ class Prepaid extends ChangeNotifier {
     }
   }
 
-  Future<void> check() => run(() async {
-    if (enabled && kIsWeb && h.data['billing']?['web'] == true)
-      await h.request('prepaid', {'op': 'sync'});
-    if (enabled && android && playPackage == true)
-      await InAppPurchase.instance.restorePurchases();
-    await refresh();
-  });
+  Future<void> check() async {
+    if (busy || closed) return;
+    await run(() async {
+      if (enabled && kIsWeb && h.data['billing']?['web'] == true)
+        await h.request('prepaid', {'op': 'sync'});
+      if (enabled && android && playPackage == true)
+        await InAppPurchase.instance.restorePurchases();
+      await refresh();
+    });
+  }
+
   Future<void> buy() async {
-    if (!available || busy) return;
+    if (!available || busy || closed) return;
     await run(() async {
       final account = h.data['billingAccount'];
       if (kIsWeb) {
         final order = await h.request('prepaid', {'op': 'order'});
+        if (closed || !available || account != h.data['billingAccount']) {
+          update('Membership changed. Refresh before buying.');
+          return;
+        }
         if (!await openPayment(order['key'], order['id'])) {
           update('Checkout closed.');
           return;
@@ -133,14 +152,37 @@ class Prepaid extends ChangeNotifier {
         await refresh();
       } else {
         final store = InAppPurchase.instance;
-        final result = await store.queryProductDetails({product});
-        final plan = result.productDetails.single;
-        if (plan.id != product ||
-            plan.currencyCode != 'INR' ||
-            plan.rawPrice != 299 ||
-            !available ||
-            account != h.data['billingAccount'])
-          throw StateError('Plan unavailable');
+        ProductDetails? plan;
+        try {
+          if (!await store.isAvailable().timeout(const Duration(seconds: 10))) {
+            update(
+              'Google Play is unavailable. Sign in to the Play Store and retry.',
+            );
+            return;
+          }
+          final result = await store
+              .queryProductDetails({product})
+              .timeout(const Duration(seconds: 15));
+          if (result.error == null && !result.notFoundIDs.contains(product)) {
+            plan = verifiedPlan(result.productDetails);
+          }
+        } catch (_) {
+          update(
+            'Could not check the Google Play price. No payment was started.',
+          );
+          return;
+        }
+        if (closed) return;
+        if (plan == null) {
+          update(
+            'Google Play did not offer the ₹299 plan. Check your Play account and app version. No payment was started.',
+          );
+          return;
+        }
+        if (!available || account != h.data['billingAccount']) {
+          update('Membership changed. Refresh before buying.');
+          return;
+        }
         if (!await store.buyConsumable(
           purchaseParam: PurchaseParam(
             productDetails: plan,

@@ -221,6 +221,15 @@ export async function handler(req: Request) {
       const own = (table: string, extra = "") =>
         api("/rest/v1/" + table + "?user_id=eq." + user + extra);
       if (await suspension(user)) return reply(423);
+      if (body.action === "campus") {
+        if (!session.verified) return reply(403);
+        if (!["join", "leave", "board"].includes(body.op)) return reply(400);
+        if (body.op === "join" && (typeof body.code !== "string" ||
+          !/^[A-F0-9]{12}$/.test(body.code))) return reply(400);
+        return reply(200, await api("/rest/v1/rpc/campus_league", "POST", {
+          actor: user, op: body.op, invite: body.op === "join" ? body.code : null,
+        }));
+      }
       if (body.action === "invite") {
         if (!session.verified) return reply(403);
         if (

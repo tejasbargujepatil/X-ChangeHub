@@ -11,3 +11,18 @@ groups:
         for: 5m
         annotations:
           summary: More than 2% of instrumented requests returned server errors
+      - alert: XChangeHubSlowService
+        expr: (xch_elapsed_ms_5m / clamp_min(xch_requests_5m, 1) > 1500) and (xch_requests_5m >= 30) unless xch_requests_5m{service="AI generation"}
+        for: 5m
+        annotations:
+          summary: "{{ $labels.service }} average response time exceeds 1.5 seconds"
+      - alert: XChangeHubCheckoutErrors
+        expr: xch_errors_5m{service=~"Payments|Payment webhook"} >= 3
+        for: 1m
+        annotations:
+          summary: "Repeated server errors in {{ $labels.service }}. Check verification before retrying purchases."
+      - alert: XChangeHubVideoAccessErrors
+        expr: xch_errors_5m{service="Video access"} >= 3
+        for: 1m
+        annotations:
+          summary: "Repeated errors issuing video access. Check room authorisation and provider availability."

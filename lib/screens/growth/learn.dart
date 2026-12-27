@@ -1,3 +1,5 @@
+import 'campus.dart';
+import 'skill_battle.dart';
 import 'referrals.dart';
 import 'practice.dart';
 import 'membership.dart';
@@ -173,6 +175,25 @@ class Learn extends StatelessWidget {
                   ),
               ],
               StudioGrid([
+                if (!h.demo && !h.guest && h.data['uid'] is String)
+                  (
+                    'Placement sprint',
+                    Icons.work_outline_rounded,
+                    sun,
+                    () => push(c, Practice(h.data['uid'], placement: true)),
+                  ),
+                if (!h.demo && !h.guest && useSupabaseHub)
+                  (
+                    'Campus league',
+                    Icons.school_rounded,
+                    sky,
+                    () => push(
+                      c,
+                      Campus(
+                        (args) async => await h.request('campus', args) as Data,
+                      ),
+                    ),
+                  ),
                 if (!h.demo && !h.guest && useSupabaseHub)
                   (
                     'Invite a friend',
@@ -201,6 +222,12 @@ class Learn extends StatelessWidget {
                     sun,
                     () => push(c, DailyQuiz(h)),
                   ),
+                (
+                  'Skill battle',
+                  Icons.sports_esports_rounded,
+                  peach,
+                  () => push(c, const SkillBattle()),
+                ),
                 (
                   'Mentor chat',
                   Icons.forum_rounded,

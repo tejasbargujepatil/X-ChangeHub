@@ -17,8 +17,8 @@ start(){ "$bin/pg_ctl" -D "$stage/data" -l "$stage/pg.log" -o "-k $stage -h '' -
 start
 cp tools/staging/{load.cjs,http.cjs,server.ts,restore.cjs,race.cjs,verify.cjs} "$stage/"
 mkdir -p "$stage"/{_shared,learning}
-cp tools/staging/fixture.ts "$stage/_shared/firebase.ts"
-cp supabase/functions/_shared/{study,payments,coach,operations}.ts "$stage/_shared/"
+cp tools/staging/_shared/firebase.ts "$stage/_shared/firebase.ts"
+cp supabase/functions/_shared/{study,payments,coach,operations,prepaid,group_events}.ts "$stage/_shared/"
 cp supabase/functions/learning/index.ts "$stage/learning/"
 bash tools/staging/gen.sh >"$stage/setup.sql"
 echo 'insert into identity_map(user_id,firebase_uid) select md5(i::text)::uuid,i::text from generate_series(1,10000) i;' >>"$stage/setup.sql"
@@ -30,6 +30,7 @@ mv data backup
 cp -R backup data
 start
 node restore.cjs
+if [[ "${RESTORE_ONLY:-}" == 1 ]];then exit 0;fi
 node race.cjs
 if [[ "${SKIP_HTTP_BENCH:-}" == 1 ]];then exit 0;fi
 env -i HOME="$HOME" PATH="$PATH" STAGE_SOCKET="$stage" "$deno" run --allow-env --allow-read="$stage" --allow-write="$stage" --allow-net="127.0.0.1:18942,unix:$stage/.s.PGSQL.5432" --node-modules-dir=none server.ts &

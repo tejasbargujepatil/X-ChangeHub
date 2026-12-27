@@ -4,6 +4,45 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xchangehub/screens/growth/practice.dart';
 
 void main() {
+  testWidgets(
+    'Placement sprint keeps five steps separate from quick practice',
+    (t) async {
+      SharedPreferences.setMockInitialValues({});
+      Future<void> open(bool placement) async {
+        await t.pumpWidget(
+          MaterialApp(
+            home: Practice(
+              'member',
+              placement: placement,
+              key: ValueKey(placement),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await open(true);
+      await t.enterText(find.byType(TextField).first, 'Cloud engineer');
+      for (var i = 0; i < 5; i++) {
+        await t.enterText(
+          find.byType(TextField).last,
+          'Evidence for my application step $i',
+        );
+        final next = find.text(
+          i == 4 ? 'Finish and review' : 'Save and continue',
+        );
+        await t.ensureVisible(next);
+        await t.pumpAndSettle();
+        await t.tap(next);
+        await t.pumpAndSettle();
+      }
+      expect(find.text('Practice complete'), findsOneWidget);
+      await open(false);
+      expect(find.text('Explain it simply'), findsOneWidget);
+      await open(true);
+      expect(find.text('Practice complete'), findsOneWidget);
+    },
+  );
   testWidgets('partner rounds resume privately and require a reflection', (
     t,
   ) async {

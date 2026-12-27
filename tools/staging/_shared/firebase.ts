@@ -10,5 +10,8 @@ export async function api(path:string,_method?:string,b:any={}){
  if(path.startsWith("/rest/v1/identity_map?"))return (await pool.query("select user_id from identity_map where firebase_uid=$1",[path.split("eq.")[1]])).rows;
  if(path==="/rest/v1/rpc/study_tools")return (await pool.query("select study_tools($1,$2) as data",[b.member_id,b.cmd])).rows[0].data;
  if(path==="/rest/v1/rpc/member_inbox")return (await pool.query("select member_inbox($1,$2) as data",[b.actor,b.cmd])).rows[0].data;
+ if(path.startsWith("/rest/v1/member_controls?member=eq."))return (await pool.query("select removed,restricted_until from member_controls where member=$1",[path.split("eq.")[1]])).rows;
+ if(path==="/rest/v1/rpc/ops_record")return (await pool.query("select ops_record($1) as data",[b.metric])).rows[0].data;
  throw Error("Unsupported fixture route");
 }
+export const project='local-fixture';

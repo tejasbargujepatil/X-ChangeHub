@@ -1,3 +1,4 @@
+import '../growth/campus.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/growth.dart';
@@ -23,6 +24,8 @@ class _OperationsState extends State<Operations>{
       IconButton(tooltip:'Refresh metrics',onPressed:()=>reload(window),icon:const Icon(Icons.refresh))]),
     body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:740),
       child:ListView(padding:const EdgeInsets.all(16),children:[
+        ListTile(title:const Text('Manage campuses'),leading:const Icon(Icons.school_rounded),
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Campus((args)=>widget.request('campus',args),admin:true)))),
         SegmentedButton<int>(segments:const [ButtonSegment(value:15,label:Text('15 minutes')),ButtonSegment(value:1440,label:Text('24 hours'))],selected:{window},onSelectionChanged:(v)=>reload(v.first)),
         const SizedBox(height:18),
         FutureBuilder<Data>(future:result,builder:(c,s){
@@ -45,6 +48,11 @@ class _OperationsState extends State<Operations>{
              ]))),
             const SizedBox(height:16),
             if(failures>0)Text('Review services with 5xx responses',style:TextStyle(color:Theme.of(c).colorScheme.error,fontWeight:FontWeight.bold)),
+            if (d.containsKey('prepaid'))
+              Card(child: Padding(padding: const EdgeInsets.all(16), child:
+                d['prepaid'] is Data
+                  ? _Sales(d['prepaid'])
+                  : const Text('Purchase statistics unavailable'))),
             for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[Expanded(child:Text(r['service'],style:Theme.of(c).textTheme.titleMedium)),if(r['errors']>0)Icon(Icons.warning_amber_rounded,color:Theme.of(c).colorScheme.error)]),
               Text('${r["requests"]} requests · ${r["errors"]} server errors'),
@@ -57,4 +65,25 @@ class _OperationsState extends State<Operations>{
           ]);
         })
       ]))));
+}
+
+class _Sales extends StatelessWidget {
+  const _Sales(this.summary);
+  final Data summary;
+  @override
+  Widget build(BuildContext context) {
+    final play = summary['play'] as int;
+    final web = summary['web'] as int;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Prepaid purchases · Last 30 days',
+            style: Theme.of(context).textTheme.titleMedium),
+        Text('₹${(play + web) * 299} at list price',
+            style: Theme.of(context).textTheme.headlineSmall),
+        Text('Google Play $play · Web $web · ${summary["members"]} linked buyers'),
+        const Text('Estimate at ₹299 per receipt. Excludes adjustments for refunds, fees, taxes and discounts.'),
+      ],
+    );
+  }
 }

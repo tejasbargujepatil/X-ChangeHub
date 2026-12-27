@@ -1,3 +1,6 @@
+import 'daily_mission.dart';
+import 'coach.dart' show DailyQuiz;
+import 'challenges.dart';
 import 'sponsor.dart';
 import 'membership.dart';
 import '../../core/design_system/scenes.dart';
@@ -197,6 +200,24 @@ class Dashboard extends StatelessWidget {
                 action: 'Discover Peers',
                 tap: () => peers(c, h),
               ),
+              if (user != null && h.data['daily'] is Data)
+                DailyMission(
+                  daily: h.data['daily'],
+                  skills: user.skillsToLearn,
+                  open: (i) async {
+                    if (i == 2) {
+                      peers(c, h);
+                      return;
+                    }
+                    await Navigator.push(
+                      c,
+                      MaterialPageRoute(
+                        builder: (_) => i == 0 ? DailyQuiz(h) : Challenges(h),
+                      ),
+                    );
+                    if (c.mounted) await h.load();
+                  },
+                ),
               PlanCard(h),
               const SizedBox(height: 14),
               Material(

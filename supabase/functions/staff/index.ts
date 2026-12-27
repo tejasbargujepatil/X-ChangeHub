@@ -34,6 +34,7 @@ export async function handler(req: Request) {
       "policy",
       "resetTokens",
       "access",
+      "campus",
       "dashboard",
       "thread",
       "grant",
@@ -135,11 +136,24 @@ export async function handler(req: Request) {
           p_uid: session.uid,
           p_email: session.email,
           p_verified: session.verified,
-          p_command: review ? { action: "access" } : command,
+          p_command: review || command.action === "campus" ? { action: "access" } : command,
         },
       );
       if (command.action !== "access" && result.access !== "admin") {
         return reply(403);
+      }
+      if (command.action === "campus") {
+        if (!link || !session.verified) return reply(403);
+        if (command.title !== undefined) {
+          if (typeof command.title !== "string" ||
+            !/^[^\x00-\x1f]{3,80}$/u.test(command.title.trim())) return reply(400);
+          await api("/rest/v1/campuses", "POST", { title: command.title.trim() });
+        }
+        return reply(200, { sites: await api("/rest/v1/campuses?select=title,code&order=title") });
+      }
+      if (command.action === "operations") {
+        result.prepaid = await api("/rest/v1/rpc/prepaid_summary", "POST", {})
+          .catch(() => null);
       }
       if (command.action === "dashboard" && result.users?.length) {
         const controls = await api(

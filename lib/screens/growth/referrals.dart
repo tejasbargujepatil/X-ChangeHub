@@ -1,3 +1,5 @@
+import 'package:qr/qr.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../services/growth.dart';
@@ -17,6 +19,7 @@ class _Referrals extends State<Referrals> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) input.text = inviteCode(Uri.base) ?? '';
     load();
   }
 
@@ -74,13 +77,44 @@ class _Referrals extends State<Referrals> {
               subtitle: Text('${data!["count"]} successful invites'),
             ),
           ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.qr_code_2),
+            label: const Text('Show campus QR'),
+            onPressed: () => showDialog<void>(
+              context: c,
+              builder: (dialog) => AlertDialog(
+                title: const Text('Scan to join'),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CustomPaint(
+                        size: const Size.square(210),
+                        painter: _InviteQr(data!['code']),
+                      ),
+                      SelectableText(data!['code']),
+                      const Text(
+                        'Open Invite a friend in Learning Hub to claim your points.',
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+            ),
+          ),
           FilledButton.icon(
             icon: const Icon(Icons.share),
             label: const Text('Share invitation'),
             onPressed: () {
               final box = c.findRenderObject() as RenderBox;
               Share.share(
-                'Join me at https://app.xchangehub.in and complete a skill challenge. Enter ${data!["code"]} in Learning Hub → Invite a friend within 7 days to earn 25 points each.',
+                'Join me at ${inviteUrl(data!["code"])} and complete a skill challenge. Enter ${data!["code"]} in Learning Hub → Invite a friend within 7 days to earn 25 points each.',
                 sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
               );
             },
@@ -104,4 +138,46 @@ class _Referrals extends State<Referrals> {
       ],
     ),
   );
+}
+
+String inviteUrl(String code) =>
+    Uri.https('app.xchangehub.in', '/', {'invite': code}).toString();
+String? inviteCode(Uri url) {
+  final codes = url.queryParametersAll['invite'];
+  if (codes == null ||
+      codes.length != 1 ||
+      !RegExp(r'^[A-Z0-9]{12}$').hasMatch(codes.single))
+    return null;
+  return codes.single;
+}
+
+class _InviteQr extends CustomPainter {
+  _InviteQr(this.code);
+  final String code;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final qr = QrImage(
+      QrCode.fromData(
+        data: inviteUrl(code),
+        errorCorrectLevel: QrErrorCorrectLevel.M,
+      ),
+    );
+    final step = size.shortestSide / (qr.moduleCount + 8);
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
+    final ink = Paint()
+      ..color = Colors.black
+      ..isAntiAlias = false;
+    for (int y = 0; y < qr.moduleCount; y++) {
+      for (int x = 0; x < qr.moduleCount; x++) {
+        if (qr.isDark(y, x))
+          canvas.drawRect(
+            Rect.fromLTWH((4 + x) * step, (4 + y) * step, step, step),
+            ink,
+          );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_InviteQr oldDelegate) => code != oldDelegate.code;
 }

@@ -9,6 +9,31 @@ import '../../config/app_config.dart';
 import '../../config/theme.dart';
 import '../../widgets/exchange_dialogs.dart';
 
+List<String> mutualSkills(UserModel me, UserModel peer) {
+  final wants = peer.skillsToLearn.map((s) => s.trim().toLowerCase()).toSet();
+  final shared = <String, String>{};
+  for (final skill in me.skillsToTeach) {
+    final key = skill.trim().toLowerCase();
+    if (key.isNotEmpty && wants.contains(key))
+      shared.putIfAbsent(key, () => skill.trim());
+  }
+  return shared.values.toList();
+}
+
+List<UserModel> rankPeers(UserModel me, List<UserModel> peers) {
+  final ranks = [
+    for (final (index, peer) in peers.indexed)
+      if (peer.uid != me.uid)
+        (peer: peer, score: mutualSkills(me, peer).length, index: index),
+  ];
+  ranks.sort(
+    (a, b) => a.score == b.score
+        ? a.index.compareTo(b.index)
+        : b.score.compareTo(a.score),
+  );
+  return ranks.map((item) => item.peer).toList();
+}
+
 class FindMatchesScreen extends StatefulWidget {
   final String? initialSkill;
   final Future<List<UserModel>> Function(String)? search;
@@ -42,19 +67,23 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
           await (widget.search?.call(_selectedSkill!) ??
               UserService().searchUsersBySkill(_selectedSkill!));
       if (!mounted) return;
+      final me = context.read<AuthProvider?>()?.currentUser;
       setState(() {
         searched = true;
-        _matches = users;
+        _matches = me == null ? users : rankPeers(me, users);
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not find partners. Please retry.'),
+          ),
+        );
       }
     }
   }
@@ -140,6 +169,7 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final me = context.watch<AuthProvider?>()?.currentUser;
     return Scaffold(
       appBar: AppBar(title: const Text('Find Learning Partners')),
       body: Padding(
@@ -201,6 +231,9 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
                       itemCount: _matches.length,
                       itemBuilder: (context, index) {
                         final user = _matches[index];
+                        final shared = me == null
+                            ? <String>[]
+                            : mutualSkills(me, user);
                         return Card(
                           color: [mint, sky, lilac, peach][index % 4],
                           margin: const EdgeInsets.only(bottom: 12),
@@ -219,7 +252,9 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
                             ),
                             title: Text(user.fullName),
                             subtitle: Text(
-                              '⭐ ${user.averageRating.toStringAsFixed(1)} • Level ${user.level}',
+                              shared.isNotEmpty
+                                  ? 'You can teach ${shared.first} in return'
+                                  : '⭐ ${user.averageRating.toStringAsFixed(1)} • Level ${user.level}',
                             ),
                             trailing: ElevatedButton(
                               onPressed: () async {

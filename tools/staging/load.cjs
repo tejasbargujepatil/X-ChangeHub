@@ -3,6 +3,7 @@ const config={host:__dirname,user:'postgres',database:'postgres',statement_timeo
 async function run(){
  const db=new Client(config); await db.connect();
  await db.query(fs.readFileSync(__dirname+'/setup.sql','utf8'));await db.end();
+ if(process.env.RESTORE_ONLY==="1")return;
  for(const n of [1,10,25,50,100]){
  const clients=await Promise.all(Array.from({length:n},async()=>{const c=new Client(config);await c.connect();await c.query("set role service_role");return c}));
  const start=performance.now(),times=[];let errors=0;
@@ -18,7 +19,7 @@ async function run(){
  const elapsed=performance.now()-start;
  await Promise.all(clients.map(c=>c.end()));times.sort((a,b)=>a-b);
  const pct=p=>times[Math.floor(times.length*p)]?.toFixed(2);
- console.log(n,times.length,errors,Math.round(times.length*1000/elapsed),pct(.5),pct(.95),pct(.99));if(errors)break;
+ console.log(n,times.length,errors,Math.round(times.length*1000/elapsed),pct(.5),pct(.95),pct(.99));if(errors)throw Error("Database benchmark failed");
  }
 }
 run().catch(e=>{console.error(e.message);process.exit(1)});
