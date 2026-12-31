@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import 'reset_dialog.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -151,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      body: AmbientLight(child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Form(
@@ -299,7 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

@@ -1,0 +1,8 @@
+// file_picker 8.3.7 pins SDK 34, below the AndroidX metadata requirement.
+project(':file_picker') {
+    plugins.withId('com.android.library') {
+        androidComponents.finalizeDsl { library ->
+            library.compileSdk = 36
+        }
+    }
+}

@@ -10,7 +10,7 @@ window.xchPay = async (key, order_id) => {
   }
   return new Promise(resolve => {
     new window.Razorpay({
-      key, order_id, amount: 29900, currency: 'INR',
+      key, order_id, amount: 49900, currency: 'INR',
       name: 'XChangeHub', description: 'Premium for 30 days',
       handler: () => resolve(true),
       modal: { ondismiss: () => resolve(false) }

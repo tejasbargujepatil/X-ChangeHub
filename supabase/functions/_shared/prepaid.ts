@@ -50,8 +50,8 @@ export function validPlay(p: any, user: string) {
     typeof p.orderId === "string" && p.orderId.startsWith("GPA.");
 }
 export function paidOrder(p: any, id: string) {
-  return p.id === id && p.status === "paid" && p.amount === 29900 &&
-    p.amount_paid === 29900 && p.currency === "INR";
+  return p.id === id && p.status === "paid" && p.amount === 49900 &&
+    p.amount_paid === 49900 && p.currency === "INR";
 }
 export async function prepaid(user: string, b: any) {
   const grant = (channel: string, receipt: string) =>
@@ -97,7 +97,7 @@ export async function prepaid(user: string, b: any) {
   ) return reply(503);
   if (
     !(await api(
-      "/rest/v1/plans?id=eq.premium&active=eq.true&days=eq.30&amount_paise=eq.29900",
+      "/rest/v1/plans?id=eq.premium&active=eq.true&days=eq.30&amount_paise=eq.49900",
     )).length
   ) return reply(409);
   const recent = await api(
@@ -110,7 +110,7 @@ export async function prepaid(user: string, b: any) {
     return reply(200, { id: recent[0].id, key });
   }
   const order = await provider(url, auth, {
-    amount: 29900,
+    amount: 49900,
     currency: "INR",
     receipt: crypto.randomUUID(),
   });

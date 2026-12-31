@@ -20,6 +20,6 @@ The synthetic cold restore verified profiles, identity links, access restriction
 
 - Check build 28 from the Play testing track on an affected phone. Verify version code and Play installer before interpreting crash logs.
 - Verify ad consent, ad ID declarations and live unit eligibility before enabling live inventory.
-- Validate the India ₹299 Play product and verified web capture, refunds, cancellation, duplicates and account binding. Keep real charges off while these checks are pending.
+- Validate the India ₹499 Play product and verified web capture, refunds, cancellation, duplicates and account binding. Keep real charges off while these checks are pending.
 - Test interactive video with at least two physical devices and compare network and buffer measurements. No measured latency reduction is claimed.
 - Confirm the incident delivery channel and test an alert with a designated recipient before relying on notifications.

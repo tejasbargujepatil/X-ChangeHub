@@ -56,19 +56,19 @@ void main() {
       expect(find.text('Ask Xubi'), findsOneWidget);
     },
   );
-  test('Only the 299 INR 30-day plan qualifies', () async {
+  test('Only the 499 INR 30-day plan qualifies', () async {
     final h = Tutor()..data = {'testCheckout': true, 'adminSandbox': true};
-    final plan = {'id': 'premium', 'amount': 29900, 'days': 30};
+    final plan = {'id': 'premium', 'amount': 49900, 'days': 30};
     expect(isPremiumPlan(plan), isTrue);
     for (final stale in [
-      {'amount': 49900},
+      {'amount': 29900},
       {'days': 31},
       {'id': 'other'},
     ]) {
       expect(isPremiumPlan({...plan, ...stale}), isFalse);
     }
     expect(
-      await SessionCheckout.start(h, plan, 49900),
+      await SessionCheckout.start(h, plan, 29900),
       SessionCheckout.describe('unavailable'),
     );
     expect(h.requests, isEmpty);

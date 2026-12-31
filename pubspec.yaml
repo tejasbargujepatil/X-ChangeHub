@@ -2,7 +2,7 @@ name: xchangehub
 description: "XChangeHUb - Peer-to-Peer Learning Platform"
 publish_to: 'none'
 
-version: 1.0.23+28
+version: 1.0.30+35
 
 environment:
   sdk: ^3.10.3
@@ -79,6 +79,11 @@ dependencies:
   in_app_purchase: ^3.3.2
   package_info_plus: ^9.0.1
   google_mobile_ads: ^9.3.0
+  file_picker: 8.3.7
+  archive: ^4.0.7
+  xml: ^6.6.1
+  flutter_tts: 4.2.5
+  speech_to_text: 7.5.0
 
 
 dev_dependencies:

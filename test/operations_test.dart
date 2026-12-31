@@ -14,7 +14,7 @@ void main(){
  await t.pumpWidget(MaterialApp(home:Operations(read)));
  await t.pumpAndSettle();
  expect(find.text('No traffic recorded'),findsOneWidget);
- expect(find.text('₹897 at list price'),findsOneWidget);
+ expect(find.text('₹1497 at list price'),findsOneWidget);
  await t.tap(find.text('24 hours'));
  await t.pumpAndSettle();
  expect(find.textContaining('50.0%'),findsOneWidget);

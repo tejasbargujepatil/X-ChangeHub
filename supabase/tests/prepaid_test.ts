@@ -28,15 +28,15 @@ Deno.test("Razorpay requires a fully paid INR order", () => {
   const p = {
     id: "order_123",
     status: "paid",
-    amount: 29900,
-    amount_paid: 29900,
+    amount: 49900,
+    amount_paid: 49900,
     currency: "INR",
   };
   if (!paidOrder(p, p.id) || paidOrder(p, "order_other")) {
     throw Error("order binding");
   }
   for (
-    const patch of [{ status: "attempted" }, { amount_paid: 299 }, {
+    const patch of [{ status: "attempted" }, { amount_paid: 499 }, {
       amount: 100,
     }, { currency: "USD" }]
   ) {

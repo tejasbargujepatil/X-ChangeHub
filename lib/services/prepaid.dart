@@ -175,7 +175,7 @@ class Prepaid extends ChangeNotifier {
         if (closed) return;
         if (plan == null) {
           update(
-            'Google Play did not offer the ₹299 plan. Check your Play account and app version. No payment was started.',
+            'Google Play did not offer the ₹499 plan. Check your Play account and app version. No payment was started.',
           );
           return;
         }

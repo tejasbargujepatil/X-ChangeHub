@@ -4,7 +4,7 @@ import '../../config/theme.dart';
 abstract final class HubLayout {
  static const tablet=600.0,desktop=1024.0;
  static Duration duration(BuildContext c)=>MediaQuery.disableAnimationsOf(c)?Duration.zero:const Duration(milliseconds:210);
- static EdgeInsets gutter(BuildContext c)=>EdgeInsets.symmetric(horizontal:MediaQuery.sizeOf(c).width>=tablet?28:18,vertical:12);
+ static EdgeInsets gutter(BuildContext c)=>EdgeInsets.symmetric(horizontal:MediaQuery.sizeOf(c).width>=tablet?32:16,vertical:16);
 }
 class Panel extends StatelessWidget {
  const Panel({super.key,required this.child,this.onTap,this.padding=16});

@@ -233,7 +233,7 @@ export async function mentor(
   sample?: import("./operations.ts").Sample,
 ) {
   const rpc = (cmd: object) =>
-    api("/rest/v1/rpc/coach_session", "POST", { actor, cmd });
+    api("/rest/v1/rpc/coach_session", "POST", { actor, cmd: b.debrief===true && b.kind==="chat" ? {...cmd,debrief:true} : cmd });
   const ready = b.provider === "jarvislabs" &&
     !!Deno.env.get("JARVISLABS_API_KEY")?.trim();
   const respond = (v: any) =>

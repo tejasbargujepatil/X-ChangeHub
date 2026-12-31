@@ -64,22 +64,22 @@ class AppTheme {
         color: textPrimaryColor,
       ),
       headlineMedium: const TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
+        fontSize: 24, height:1.25, letterSpacing:-.4,
+        fontWeight: FontWeight.w800,
         color: textPrimaryColor,
       ),
       titleLarge: const TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
+        fontSize: 20,height:1.25,
+        fontWeight: FontWeight.w700,
         color: textPrimaryColor,
       ),
       titleMedium: const TextStyle(
         fontSize: 16,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w600,
         color: textPrimaryColor,
       ),
       bodyLarge: const TextStyle(fontSize: 16, color: textPrimaryColor),
-      bodyMedium: const TextStyle(fontSize: 14, color: textSecondaryColor),
+      bodyMedium: const TextStyle(fontSize: 14, height:1.45, color: textSecondaryColor),
       labelLarge: const TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w600,
@@ -130,9 +130,9 @@ class AppTheme {
     cardTheme: const CardThemeData(
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(22)),
+        borderRadius: BorderRadius.all(Radius.circular(24)),
       ),
-      color: surfaceColor,
+      color: Color(0xefffffff),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(

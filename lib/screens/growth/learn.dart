@@ -1,3 +1,6 @@
+import '../../core/design_system/light.dart';
+import '../../services/roadmap_sync.dart';
+import 'interview.dart';
 import 'campus.dart';
 import 'skill_battle.dart';
 import 'referrals.dart';
@@ -103,235 +106,257 @@ class Learn extends StatelessWidget {
       title: const Text('Learning hub'),
       actions: [IconButton(onPressed: h.load, icon: const Icon(Icons.refresh))],
     ),
-    body: ListenableBuilder(
-      listenable: h,
-      builder: (c, _) {
-        if (!h.loaded) return const Center(child: CircularProgressIndicator());
-        if (h.error != null)
-          return Center(
-            child: TextButton(
-              onPressed: h.load,
-              child: Text('${h.error}\nTap to retry'),
-            ),
-          );
-        final profile = h.path?['profile'];
-        final booked = h.catalog.where(
-          (l) => l['booked'] == true || l['hosting'] == true,
-        );
-        return RefreshIndicator(
-          onRefresh: h.load,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
-            children: [
-              previewNote(h),
-              StudioHero(
-                h.premium ? 'CAREER STUDIO' : 'DAILY PRACTICE',
-                profile?['goal'] ??
-                    (h.premium ? 'Pick your goal' : 'Ready to learn?'),
-                h.premium
-                    ? (profile == null
-                          ? 'Build a path from your first skill to your first interview.'
-                          : 'Five missions · ${profile["hours"] ?? "–"} hours a week')
-                    : 'Find a partner or try a short challenge.',
-                action: h.premium
-                    ? (profile == null ? 'Build my roadmap' : 'View roadmap')
-                    : 'Find a partner',
-                tap: () => h.premium
-                    ? push(c, profile == null ? Onboard(h) : CareerCoach(h))
-                    : peers(c, h),
+    body: AmbientLight(
+      child: ListenableBuilder(
+        listenable: h,
+        builder: (c, _) {
+          if (!h.loaded)
+            return const Center(child: CircularProgressIndicator());
+          if (h.error != null)
+            return Center(
+              child: TextButton(
+                onPressed: h.load,
+                child: Text('${h.error}\nTap to retry'),
               ),
-              const SizedBox(height: 12),
-              if (h.data['daily'] is Data) ...[
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    Chip(
-                      avatar: const Icon(
-                        Icons.local_fire_department_rounded,
-                        color: Colors.deepOrange,
-                      ),
-                      label: Text('${h.data["daily"]["streak"]} day streak'),
-                    ),
-                    Chip(
-                      avatar: const Icon(
-                        Icons.stars_rounded,
-                        color: Colors.amber,
-                      ),
-                      label: Text('${h.data["daily"]["points"]} points'),
-                    ),
-                  ],
+            );
+          final profile = h.path?['profile'];
+          final booked = h.catalog.where(
+            (l) => l['booked'] == true || l['hosting'] == true,
+          );
+          return RefreshIndicator(
+            onRefresh: h.load,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+              children: [
+                previewNote(h),
+                StudioHero(
+                  h.premium ? 'CAREER STUDIO' : 'DAILY PRACTICE',
+                  profile?['goal'] ??
+                      (h.premium ? 'Pick your goal' : 'Ready to learn?'),
+                  h.premium
+                      ? (profile == null
+                            ? 'Choose a role. Unlock five missions.'
+                            : 'Five missions · ${profile["hours"] ?? "–"} hours a week')
+                      : 'Swap skills or try a challenge.',
+                  action: h.premium
+                      ? (profile == null ? 'Build my roadmap' : 'View roadmap')
+                      : 'Find a partner',
+                  tap: () => h.premium
+                      ? push(c, profile == null ? Onboard(h) : CareerCoach(h))
+                      : peers(c, h),
                 ),
-                const SizedBox(height: 8),
-              ],
-              PlanCard(h),
-              if (!h.premium &&
-                  (h.demo ||
-                      (!h.guest &&
-                          SessionCheckout.canCharge(h.data, plan: true)))) ...[
-                for (final plan in h.plans.where(isPremiumPlan).take(1))
-                  FilledButton(
-                    onPressed: () => buy(c, h, plan),
-                    child: Text('${plan["title"]} · ${price(plan)}'),
+                const SizedBox(height: 12),
+                if (h.data['daily'] is Data) ...[
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      Chip(
+                        avatar: const Icon(
+                          Icons.local_fire_department_rounded,
+                          color: Colors.deepOrange,
+                        ),
+                        label: Text('${h.data["daily"]["streak"]} day streak'),
+                      ),
+                      Chip(
+                        avatar: const Icon(
+                          Icons.stars_rounded,
+                          color: Colors.amber,
+                        ),
+                        label: Text('${h.data["daily"]["points"]} points'),
+                      ),
+                    ],
                   ),
-              ],
-              StudioGrid([
-                if (!h.demo && !h.guest && h.data['uid'] is String)
+                  const SizedBox(height: 8),
+                ],
+                PlanCard(h),
+                if (!h.premium &&
+                    (h.demo ||
+                        (!h.guest &&
+                            SessionCheckout.canCharge(
+                              h.data,
+                              plan: true,
+                            )))) ...[
+                  for (final plan in h.plans.where(isPremiumPlan).take(1))
+                    FilledButton(
+                      onPressed: () => buy(c, h, plan),
+                      child: Text('${plan["title"]} · ${price(plan)}'),
+                    ),
+                ],
+                StudioGrid([
+                  if (!h.demo && !h.guest && useSupabaseHub)
+                    (
+                      'AI interviews',
+                      Icons.record_voice_over_rounded,
+                      violet,
+                      () => push(c, Interview(h)),
+                    ),
+                  if (!h.demo && !h.guest && h.data['uid'] is String)
+                    (
+                      'Quick practice',
+                      Icons.record_voice_over_outlined,
+                      sun,
+                      () => push(c, Practice(h.data['uid'], hub: h)),
+                    ),
+                  if (!h.demo && !h.guest && useSupabaseHub)
+                    (
+                      'Campus league',
+                      Icons.school_rounded,
+                      sky,
+                      () => push(
+                        c,
+                        Campus(
+                          (args) async =>
+                              await h.request('campus', args) as Data,
+                        ),
+                      ),
+                    ),
+                  if (!h.demo && !h.guest && useSupabaseHub)
+                    (
+                      'Invite a friend',
+                      Icons.group_add_rounded,
+                      mint,
+                      () => push(c, Referrals(h)),
+                    ),
+                  if (!h.demo && useSupabaseHub)
+                    (
+                      'Skill challenges',
+                      Icons.extension_rounded,
+                      mint,
+                      () => push(c, Challenges(h)),
+                    ),
+                  if (h.data['daily'] is Data)
+                    (
+                      'Daily quiz',
+                      Icons.bolt_rounded,
+                      sun,
+                      () => push(c, DailyQuiz(h)),
+                    ),
                   (
-                    'Placement sprint',
-                    Icons.work_outline_rounded,
-                    sun,
-                    () => push(c, Practice(h.data['uid'], placement: true)),
+                    'Skill battle',
+                    Icons.sports_esports_rounded,
+                    peach,
+                    () => push(c, const SkillBattle()),
                   ),
-                if (!h.demo && !h.guest && useSupabaseHub)
                   (
-                    'Campus league',
-                    Icons.school_rounded,
-                    sky,
+                    'Mentor chat',
+                    Icons.forum_rounded,
+                    mint,
                     () => push(
                       c,
-                      Campus(
-                        (args) async => await h.request('campus', args) as Data,
+                      h.premium && profile == null
+                          ? Onboard(h)
+                          : CareerCoach(h, startChat: true),
+                    ),
+                  ),
+                  if (!h.premium && !h.demo && !h.guest)
+                    for (final feature in [
+                      'Career Studio',
+                      'Professional network',
+                      'Learning resources',
+                      'Priority support',
+                    ])
+                      (
+                        'Premium · $feature',
+                        Icons.lock_outline_rounded,
+                        lilac,
+                        () => showPlan(c, h),
                       ),
-                    ),
-                  ),
-                if (!h.demo && !h.guest && useSupabaseHub)
-                  (
-                    'Invite a friend',
-                    Icons.group_add_rounded,
-                    mint,
-                    () => push(c, Referrals(h)),
-                  ),
-                if (!h.demo && !h.guest && h.data['uid'] is String)
-                  (
-                    'Quick practice',
-                    Icons.psychology_alt_rounded,
-                    peach,
-                    () => push(c, Practice(h.data['uid'])),
-                  ),
-                if (!h.demo && useSupabaseHub)
-                  (
-                    'Skill challenges',
-                    Icons.extension_rounded,
-                    mint,
-                    () => push(c, Challenges(h)),
-                  ),
-                if (h.data['daily'] is Data)
-                  (
-                    'Daily quiz',
-                    Icons.bolt_rounded,
-                    sun,
-                    () => push(c, DailyQuiz(h)),
-                  ),
-                (
-                  'Skill battle',
-                  Icons.sports_esports_rounded,
-                  peach,
-                  () => push(c, const SkillBattle()),
-                ),
-                (
-                  'Mentor chat',
-                  Icons.forum_rounded,
-                  mint,
-                  () => push(
-                    c,
-                    h.premium && profile == null
-                        ? Onboard(h)
-                        : CareerCoach(h, startChat: true),
-                  ),
-                ),
-                if (!h.premium && !h.demo && !h.guest)
-                  for (final feature in [
-                    'Career Studio',
-                    'Professional network',
-                    'Learning resources',
-                    'Priority support',
-                  ])
+                  if (h.premium) ...[
                     (
-                      'Premium · $feature',
-                      Icons.lock_outline_rounded,
+                      'Weekly plan',
+                      Icons.calendar_month_rounded,
+                      sky,
+                      () => push(c, profile == null ? Onboard(h) : Roadmap(h)),
+                    ),
+                    (
+                      'Professional network',
+                      Icons.hub_rounded,
+                      peach,
+                      () => push(c, Community(h)),
+                    ),
+                    (
+                      'Learning resources',
+                      Icons.auto_stories_rounded,
                       lilac,
-                      () => showPlan(c, h),
+                      () => push(c, Resources(h)),
                     ),
-                if (h.premium) ...[
-                  (
-                    'Weekly plan',
-                    Icons.calendar_month_rounded,
-                    sky,
-                    () => push(c, profile == null ? Onboard(h) : Roadmap(h)),
-                  ),
-                  (
-                    'Professional network',
-                    Icons.hub_rounded,
-                    peach,
-                    () => push(c, Community(h)),
-                  ),
-                  (
-                    'Learning resources',
-                    Icons.auto_stories_rounded,
-                    lilac,
-                    () => push(c, Resources(h)),
-                  ),
-                  (
-                    'Priority support',
-                    Icons.support_agent_rounded,
-                    mint,
-                    () => support(c, h),
-                  ),
-                ],
-              ]),
-              if (h.premium && h.data['expires'] != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    'Premium until ${DateFormat.yMMMd().format(DateTime.fromMillisecondsSinceEpoch(h.data["expires"]))}',
-                  ),
-                ),
-              if (!h.demo && !h.guest)
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    TextButton.icon(
-                      icon: const Icon(Icons.inbox_outlined),
-                      label: const Text('Support requests'),
-                      onPressed: () => push(c, SupportInbox(h)),
-                    ),
-                    TextButton.icon(
-                      icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Payment history'),
-                      onPressed: () => push(c, SupportInbox(h, payments: true)),
+                    (
+                      'Priority support',
+                      Icons.support_agent_rounded,
+                      mint,
+                      () => support(c, h),
                     ),
                   ],
-                ),
-              if (booked.isNotEmpty) ...[
-                heading('My bookings'),
-                for (final l in booked) listing(c, l),
+                ]),
+                if (h.premium && h.data['expires'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'Premium until ${DateFormat.yMMMd().format(DateTime.fromMillisecondsSinceEpoch(h.data["expires"]))}',
+                    ),
+                  ),
+                if (!h.demo && !h.guest)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.inbox_outlined),
+                        label: const Text('Support requests'),
+                        onPressed: () => push(c, SupportInbox(h)),
+                      ),
+                      TextButton.icon(
+                        icon: const Icon(Icons.receipt_long_outlined),
+                        label: const Text('Payment history'),
+                        onPressed: () =>
+                            push(c, SupportInbox(h, payments: true)),
+                      ),
+                    ],
+                  ),
+                if (booked.isNotEmpty) ...[
+                  heading('My bookings'),
+                  for (final l in booked) listing(c, l),
+                ],
+                if (h.catalog.any(
+                  (e) => humanInterview(e) && !booked.contains(e),
+                ))
+                  heading('Human interviews'),
+                for (final l in h.catalog.where(
+                  (e) => humanInterview(e) && !booked.contains(e),
+                ))
+                  listing(c, l),
+                if (h.catalog.any(
+                  (e) =>
+                      e['kind'] == 'mentor' &&
+                      !humanInterview(e) &&
+                      !booked.contains(e),
+                ))
+                  heading('Professional mentorship'),
+
+                const SizedBox(height: 10),
+                for (final l in h.catalog.where(
+                  (l) =>
+                      l['kind'] == 'mentor' &&
+                      !humanInterview(l) &&
+                      !booked.contains(l),
+                ))
+                  listing(c, l),
+                if (h.catalog.any(
+                  (e) => e['kind'] != 'mentor' && !booked.contains(e),
+                ))
+                  heading('Workshops & training'),
+
+                const SizedBox(height: 10),
+                for (final l in h.catalog.where(
+                  (l) => l['kind'] != 'mentor' && !booked.contains(l),
+                ))
+                  listing(c, l),
+                if (h.catalog.isEmpty)
+                  const Text('No sessions currently scheduled.'),
               ],
-              if (h.catalog.any(
-                (e) => e['kind'] == 'mentor' && !booked.contains(e),
-              ))
-                heading('Professional mentorship'),
-
-              const SizedBox(height: 10),
-              for (final l in h.catalog.where(
-                (l) => l['kind'] == 'mentor' && !booked.contains(l),
-              ))
-                listing(c, l),
-              if (h.catalog.any(
-                (e) => e['kind'] != 'mentor' && !booked.contains(e),
-              ))
-                heading('Workshops & training'),
-
-              const SizedBox(height: 10),
-              for (final l in h.catalog.where(
-                (l) => l['kind'] != 'mentor' && !booked.contains(l),
-              ))
-                listing(c, l),
-              if (h.catalog.isEmpty)
-                const Text('No sessions currently scheduled.'),
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     ),
   );
   Widget listing(BuildContext c, Data l) {
@@ -340,9 +365,13 @@ class Learn extends StatelessWidget {
     final dates = (l['dates'] as List).map((d) => DateTime.parse(d).toLocal());
     final online = l['venue'] == '';
     final included =
-        !h.demo && useSupabaseHub && (h.premium || l['amount'] == 0);
+        !h.demo &&
+        useSupabaseHub &&
+        ((h.premium && !humanInterview(l)) || l['amount'] == 0);
     final cost = included
         ? (h.premium ? 'Included in Premium' : 'Free')
+        : humanInterview(l)
+        ? '${price(l)} / hour'
         : price(l);
     return tile(
       mentor ? Icons.person_outline : Icons.event_outlined,
@@ -357,10 +386,13 @@ class Learn extends StatelessWidget {
               child: Text(
                 [
                   l['details'],
+                  if (humanInterview(l)) '60 minutes from the scheduled start',
                   '',
                   ...dates.map((t) => DateFormat.yMMMd().add_jm().format(t)),
                   online ? 'Online study room' : l['venue'],
                   if (!joined) '${l["seats"]} seats left',
+                  if (!joined && humanInterview(l) && !included)
+                    'Separate fee for all members. Paid booking is not open yet.',
                 ].join('\n'),
               ),
             ),
@@ -369,9 +401,19 @@ class Learn extends StatelessWidget {
                 onPressed: () => Navigator.pop(d),
                 child: const Text('Close'),
               ),
+              if (joined && humanInterview(l))
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(d);
+                    push(c, Interview(h, slot: l));
+                  },
+                  child: const Text('Interview brief'),
+                ),
               if (joined
                   ? online
-                  : l['seats'] > 0 && dates.first.isAfter(DateTime.now()))
+                  : (!humanInterview(l) || included) &&
+                        l['seats'] > 0 &&
+                        dates.first.isAfter(DateTime.now()))
                 FilledButton(
                   onPressed: () => Navigator.pop(d, true),
                   child: Text(joined ? 'Join room' : 'Book · $cost'),
@@ -515,168 +557,172 @@ class _OnboardState extends State<Onboard> {
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(title: const Text('Build your journey')),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          previewNote(widget.h),
-          Row(
-            children: [
-              for (int i = 0; i < 3; i++)
-                Expanded(
-                  child: Container(
-                    height: 8,
-                    margin: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: i <= step ? violet : const Color(0xffdedeea),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          StudioHero(
-            'SETUP   0${step + 1} / 03',
-            [
-              'Where are you headed?',
-              'Choose a starting point',
-              'Make it your own',
-            ][step],
-            [
-              'Name a role you want to try.',
-              'Set a pace you can keep.',
-              'Put your favourite way to learn first.',
-            ][step],
-            tint: [sky, mint, peach][step],
-          ),
-          const SizedBox(height: 18),
-          if (step == 0) ...[
-            TextField(
-              controller: goal,
-              maxLength: 90,
-              decoration: const InputDecoration(
-                labelText: 'Target role',
-                hintText: 'Cloud engineer',
-              ),
-            ),
-            Wrap(
-              spacing: 6,
+    body: AmbientLight(
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            previewNote(widget.h),
+            Row(
               children: [
-                for (final title in [
-                  'DevOps engineer',
-                  'Product designer',
-                  'Data analyst',
-                ])
-                  ActionChip(
-                    label: Text(title),
-                    onPressed: () => goal.text = title,
+                for (int i = 0; i < 3; i++)
+                  Expanded(
+                    child: Container(
+                      height: 8,
+                      margin: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: i <= step ? violet : const Color(0xffdedeea),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
                   ),
               ],
             ),
-          ] else if (step == 1) ...[
-            for (final e in {
-              'beginner': 'I’m starting from scratch',
-              'guided': 'I can build with guidance',
-              'independent': 'I can build independently',
-            }.entries)
-              Card(
-                child: ListTile(
-                  title: Text(e.value),
-                  leading: Icon(
-                    level == e.key ? Icons.check_circle : Icons.circle_outlined,
-                    color: violet,
-                  ),
-                  onTap: () => setState(() => level = e.key),
-                ),
-              ),
-            heading('$hours hours per week'),
-            Slider(
-              value: hours.toDouble(),
-              min: 1,
-              max: 60,
-              divisions: 59,
-              onChanged: (v) => setState(() => hours = v.round()),
+            const SizedBox(height: 20),
+            StudioHero(
+              'SETUP   0${step + 1} / 03',
+              [
+                'Where are you headed?',
+                'Choose a starting point',
+                'Make it your own',
+              ][step],
+              [
+                'Name a role you want to try.',
+                'Set a pace you can keep.',
+                'Put your favourite way to learn first.',
+              ][step],
+              tint: [sky, mint, peach][step],
             ),
-          ] else ...[
-            for (int i = 0; i < 4; i++)
-              ListTile(
-                leading: CircleAvatar(child: Text('${i + 1}')),
-                title: Text(rank[i]),
-                trailing: IconButton(
-                  tooltip: 'Move up',
-                  onPressed: i == 0
-                      ? null
-                      : () => setState(
-                          () => rank.insert(i - 1, rank.removeAt(i)),
-                        ),
-                  icon: const Icon(Icons.arrow_upward),
+            const SizedBox(height: 18),
+            if (step == 0) ...[
+              TextField(
+                controller: goal,
+                maxLength: 90,
+                decoration: const InputDecoration(
+                  labelText: 'Target role',
+                  hintText: 'Cloud engineer',
                 ),
               ),
-            if (widget.h.path != null)
-              const Text(
-                'Changing your goal starts a new journey. Updating the plan replaces any unfinished lesson.',
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final title in [
+                    'DevOps engineer',
+                    'Product designer',
+                    'Data analyst',
+                  ])
+                    ActionChip(
+                      label: Text(title),
+                      onPressed: () => goal.text = title,
+                    ),
+                ],
+              ),
+            ] else if (step == 1) ...[
+              for (final e in {
+                'beginner': 'I’m starting from scratch',
+                'guided': 'I can build with guidance',
+                'independent': 'I can build independently',
+              }.entries)
+                Card(
+                  child: ListTile(
+                    title: Text(e.value),
+                    leading: Icon(
+                      level == e.key
+                          ? Icons.check_circle
+                          : Icons.circle_outlined,
+                      color: violet,
+                    ),
+                    onTap: () => setState(() => level = e.key),
+                  ),
+                ),
+              heading('$hours hours per week'),
+              Slider(
+                value: hours.toDouble(),
+                min: 1,
+                max: 60,
+                divisions: 59,
+                onChanged: (v) => setState(() => hours = v.round()),
+              ),
+            ] else ...[
+              for (int i = 0; i < 4; i++)
+                ListTile(
+                  leading: CircleAvatar(child: Text('${i + 1}')),
+                  title: Text(rank[i]),
+                  trailing: IconButton(
+                    tooltip: 'Move up',
+                    onPressed: i == 0
+                        ? null
+                        : () => setState(
+                            () => rank.insert(i - 1, rank.removeAt(i)),
+                          ),
+                    icon: const Icon(Icons.arrow_upward),
+                  ),
+                ),
+              if (widget.h.path != null)
+                const Text(
+                  'New goal resets your journey. Plan edits replace unfinished lessons.',
+                ),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (goal.text.trim().isEmpty) {
+                        message(c, 'Enter a target role');
+                        return;
+                      }
+                      if (step < 2) {
+                        FocusScope.of(c).unfocus();
+                        setState(() => step++);
+                        return;
+                      }
+                      setState(() => busy = true);
+                      try {
+                        final old = widget.h.path?['profile'];
+                        if (old == null ||
+                            old['goal'] != goal.text.trim() ||
+                            old['level'] != level ||
+                            old['hours'] != hours ||
+                            old['rank'].toString() != rank.toString()) {
+                          await widget.h.createPlan({
+                            'goal': goal.text.trim(),
+                            'rank': [...rank],
+                            'hours': hours,
+                            'level': level,
+                          }, '');
+                        }
+                        if (c.mounted)
+                          Navigator.pushReplacement(
+                            c,
+                            MaterialPageRoute(
+                              builder: (_) => widget.h.demo
+                                  ? Roadmap(widget.h)
+                                  : CareerCoach(widget.h),
+                            ),
+                          );
+                      } catch (e) {
+                        if (c.mounted) {
+                          setState(() => busy = false);
+                          message(c, e.toString());
+                        }
+                      }
+                    },
+              child: Text(
+                busy
+                    ? 'Preparing…'
+                    : step < 2
+                    ? 'Continue'
+                    : 'Open my path',
+              ),
+            ),
+            if (step > 0)
+              TextButton(
+                onPressed: busy ? null : () => setState(() => step--),
+                child: const Text('Back'),
               ),
           ],
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: busy
-                ? null
-                : () async {
-                    if (goal.text.trim().isEmpty) {
-                      message(c, 'Enter a target role');
-                      return;
-                    }
-                    if (step < 2) {
-                      FocusScope.of(c).unfocus();
-                      setState(() => step++);
-                      return;
-                    }
-                    setState(() => busy = true);
-                    try {
-                      final old = widget.h.path?['profile'];
-                      if (old == null ||
-                          old['goal'] != goal.text.trim() ||
-                          old['level'] != level ||
-                          old['hours'] != hours ||
-                          old['rank'].toString() != rank.toString()) {
-                        await widget.h.createPlan({
-                          'goal': goal.text.trim(),
-                          'rank': [...rank],
-                          'hours': hours,
-                          'level': level,
-                        }, '');
-                      }
-                      if (c.mounted)
-                        Navigator.pushReplacement(
-                          c,
-                          MaterialPageRoute(
-                            builder: (_) => widget.h.demo
-                                ? Roadmap(widget.h)
-                                : CareerCoach(widget.h),
-                          ),
-                        );
-                    } catch (e) {
-                      if (c.mounted) {
-                        setState(() => busy = false);
-                        message(c, e.toString());
-                      }
-                    }
-                  },
-            child: Text(
-              busy
-                  ? 'Preparing…'
-                  : step < 2
-                  ? 'Continue'
-                  : 'Open my path',
-            ),
-          ),
-          if (step > 0)
-            TextButton(
-              onPressed: busy ? null : () => setState(() => step--),
-              child: const Text('Back'),
-            ),
-        ],
+        ),
       ),
     ),
   );
@@ -699,14 +745,31 @@ class _RoadmapState extends State<Roadmap> {
     super.initState();
     key =
         'practice.v1.${sha256.convert(utf8.encode(jsonEncode([widget.h.owner, widget.h.path?['profile']?['goal']])))}';
-    SharedPreferences.getInstance().then((db) {
+    sync = RoadmapSync(widget.h, widget.h.owner, key);
+    updateProgress();
+  }
+
+  late final RoadmapSync sync;
+  bool saving = false;
+  Future<void> updateProgress([String? id, bool value = false]) async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      final db = await SharedPreferences.getInstance();
+      final marks = await sync.update(db, id: id, value: value);
       if (!mounted) return;
       setState(() {
         prefs = db;
-        done.addAll(db.getStringList(key) ?? []);
+        done
+          ..clear()
+          ..addAll(marks);
         week = (db.getInt('$key.week') ?? 0).clamp(0, 3);
       });
-    });
+    } catch (_) {
+      if (mounted) message(context, 'Could not save progress. Retry.');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
   }
 
   @override
@@ -721,6 +784,11 @@ class _RoadmapState extends State<Roadmap> {
         title: const Text('Weekly practice'),
         actions: [
           IconButton(
+            tooltip: 'Refresh progress',
+            onPressed: saving ? null : () => updateProgress(),
+            icon: const Icon(Icons.sync),
+          ),
+          IconButton(
             tooltip: 'Edit plan',
             onPressed: () => Navigator.pushReplacement(
               c,
@@ -730,147 +798,140 @@ class _RoadmapState extends State<Roadmap> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          StudioHero(
-            'WEEK ${week + 1}   /   PRACTICE',
-            profile['goal'],
-            '${done.length} of 16 activities · On this device',
-            tint: mint,
-          ),
-          const SizedBox(height: 10),
-          LinearProgressIndicator(
-            value: done.length / 16,
-            minHeight: 10,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (int i = 0; i < 4; i++)
-                ChoiceChip(
-                  showCheckmark: false,
-                  label: Text('Week ${i + 1}'),
-                  selected: i == week,
-                  onSelected: prefs == null
-                      ? null
-                      : (_) {
-                          setState(() => week = i);
-                          prefs!.setInt('$key.week', i);
-                        },
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          for (final e in const {
-            'read': 'Explore',
-            'practice': 'Practice',
-            'project': 'Build',
-            'peer': 'Get feedback',
-          }.entries)
-            Card(
-              color: done.contains('$week.${e.key}')
-                  ? mint
-                  : Theme.of(c).colorScheme.surfaceContainer,
-              child: CheckboxListTile(
-                secondary: Icon(
-                  const {
-                    'read': Icons.explore,
-                    'practice': Icons.bolt,
-                    'project': Icons.construction,
-                    'peer': Icons.people,
-                  }[e.key],
-                  color: done.contains('$week.${e.key}') ? midnight : null,
-                ),
-                activeColor: midnight,
-                checkColor: Colors.white,
-                value: done.contains('$week.${e.key}'),
-                title: Text(
-                  e.value,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
+      body: AmbientLight(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            StudioHero(
+              'WEEK ${week + 1}   /   PRACTICE',
+              profile['goal'],
+              '${done.length} of 16 activities · ${saving ? 'Syncing…' : sync.label}',
+              tint: mint,
+            ),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: done.length / 16,
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (int i = 0; i < 4; i++)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text('Week ${i + 1}'),
+                    selected: i == week,
+                    onSelected: prefs == null
+                        ? null
+                        : (_) {
+                            setState(() => week = i);
+                            prefs!.setInt('$key.week', i);
+                          },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final e in const {
+              'read': 'Explore',
+              'practice': 'Practice',
+              'project': 'Build',
+              'peer': 'Get feedback',
+            }.entries)
+              Card(
+                color: done.contains('$week.${e.key}')
+                    ? mint
+                    : Theme.of(c).colorScheme.surfaceContainer,
+                child: CheckboxListTile(
+                  secondary: Icon(
+                    const {
+                      'read': Icons.explore,
+                      'practice': Icons.bolt,
+                      'project': Icons.construction,
+                      'peer': Icons.people,
+                    }[e.key],
                     color: done.contains('$week.${e.key}') ? midnight : null,
                   ),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tasks[e.key],
-                      style: TextStyle(
-                        color: done.contains('$week.${e.key}')
-                            ? midnight
-                            : null,
-                      ),
-                    ),
-                    TaskHelp(h, tasks[e.key]),
-                  ],
-                ),
-                onChanged: prefs == null
-                    ? null
-                    : (value) {
-                        final id = '$week.${e.key}';
-                        setState(() {
-                          if (value == true) {
-                            done.add(id);
-                          } else {
-                            done.remove(id);
-                          }
-                        });
-                        prefs!.setStringList(key, done.toList());
-                      },
-              ),
-            ),
-          FilledButton.icon(
-            icon: const Icon(Icons.route),
-            onPressed: () => push(c, CareerCoach(h)),
-            label: const Text('Continue my missions'),
-          ),
-          TextButton(
-            onPressed: () => peers(c, h),
-            child: const Text('Find a practice partner'),
-          ),
-          TextButton(
-            onPressed: () => push(c, Resources(h)),
-            child: const Text('Learning resources'),
-          ),
-          TextButton(
-            onPressed: () async {
-              final id = '$key.note.$week';
-              final controller = TextEditingController(
-                text: prefs?.getString(id),
-              );
-              final note = await showDialog<String>(
-                context: c,
-                builder: (d) => AlertDialog(
-                  title: const Text('Weekly check-in'),
-                  content: TextField(
-                    controller: controller,
-                    maxLength: 500,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      hintText: 'What worked? What needs practice?',
+                  activeColor: midnight,
+                  checkColor: Colors.white,
+                  value: done.contains('$week.${e.key}'),
+                  title: Text(
+                    e.value,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: done.contains('$week.${e.key}') ? midnight : null,
                     ),
                   ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(d),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(d, controller.text),
-                      child: const Text('Save on device'),
-                    ),
-                  ],
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tasks[e.key],
+                        style: TextStyle(
+                          color: done.contains('$week.${e.key}')
+                              ? midnight
+                              : null,
+                        ),
+                      ),
+                      TaskHelp(h, tasks[e.key]),
+                    ],
+                  ),
+                  onChanged: prefs == null || saving
+                      ? null
+                      : (value) =>
+                            updateProgress('$week.${e.key}', value == true),
                 ),
-              );
-              if (note != null) await prefs?.setString(id, note);
-            },
-            child: const Text('Weekly check-in'),
-          ),
-        ],
+              ),
+            FilledButton.icon(
+              icon: const Icon(Icons.route),
+              onPressed: () => push(c, CareerCoach(h)),
+              label: const Text('Continue my missions'),
+            ),
+            TextButton(
+              onPressed: () => peers(c, h),
+              child: const Text('Find a practice partner'),
+            ),
+            TextButton(
+              onPressed: () => push(c, Resources(h)),
+              child: const Text('Learning resources'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final id = '$key.note.$week';
+                final controller = TextEditingController(
+                  text: prefs?.getString(id),
+                );
+                final note = await showDialog<String>(
+                  context: c,
+                  builder: (d) => AlertDialog(
+                    title: const Text('Weekly check-in'),
+                    content: TextField(
+                      controller: controller,
+                      maxLength: 500,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        hintText: 'What worked? What needs practice?',
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(d),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(d, controller.text),
+                        child: const Text('Save on device'),
+                      ),
+                    ],
+                  ),
+                );
+                if (note != null) await prefs?.setString(id, note);
+              },
+              child: const Text('Weekly check-in'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -904,20 +965,22 @@ class Resources extends StatelessWidget {
     sorted.insert(0, sorted.removeAt(match));
     return Scaffold(
       appBar: AppBar(title: const Text('Learning resources')),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          heading('Prepare for $goal'),
-          const Text(
-            'Compare three job descriptions. List the requirements they share, choose a gap and build one example that demonstrates it.',
-          ),
-          heading('Suggested reading'),
-          for (final e in sorted)
-            tile(Icons.open_in_new, e.key, Uri.parse(e.value).host, () async {
-              if (!await launchUrl(Uri.parse(e.value)) && c.mounted)
-                message(c, 'Browser unavailable');
-            }),
-        ],
+      body: AmbientLight(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            heading('Prepare for $goal'),
+            const Text(
+              'Compare three job descriptions. List the requirements they share, choose a gap and build one example that demonstrates it.',
+            ),
+            heading('Suggested reading'),
+            for (final e in sorted)
+              tile(Icons.open_in_new, e.key, Uri.parse(e.value).host, () async {
+                if (!await launchUrl(Uri.parse(e.value)) && c.mounted)
+                  message(c, 'Browser unavailable');
+              }),
+          ],
+        ),
       ),
     );
   }
@@ -1091,35 +1154,37 @@ class _TicketState extends State<_Ticket> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('Request #${widget.row["reference"]}')),
-    body: ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        SelectableText(widget.row['message']),
-        TicketThread(
-          fetch: (offset) => widget.h.request('thread', {
-            'id': widget.row['id'],
-            'offset': offset,
-          }),
-        ),
-        if (widget.h.premium) ...[
-          TextField(
-            controller: draft,
-            maxLength: 1200,
-            minLines: 2,
-            maxLines: 6,
-            enabled: !busy,
-            decoration: const InputDecoration(labelText: 'Follow up'),
+    body: AmbientLight(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          SelectableText(widget.row['message']),
+          TicketThread(
+            fetch: (offset) => widget.h.request('thread', {
+              'id': widget.row['id'],
+              'offset': offset,
+            }),
           ),
-          FilledButton(
-            onPressed: busy ? null : send,
-            child: Text(
-              widget.row['status'] == 'Resolved'
-                  ? 'Reopen and send'
-                  : 'Send follow-up',
+          if (widget.h.premium) ...[
+            TextField(
+              controller: draft,
+              maxLength: 1200,
+              minLines: 2,
+              maxLines: 6,
+              enabled: !busy,
+              decoration: const InputDecoration(labelText: 'Follow up'),
             ),
-          ),
+            FilledButton(
+              onPressed: busy ? null : send,
+              child: Text(
+                widget.row['status'] == 'Resolved'
+                    ? 'Reopen and send'
+                    : 'Send follow-up',
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }
@@ -1197,115 +1262,117 @@ class _CommunityState extends State<Community> {
         ),
       ],
     ),
-    body: HubBody(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          previewNote(widget.h),
-          if (widget.parent == null)
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final name in ['Careers', 'Projects', 'Mentor Q&A'])
-                  ChoiceChip(
-                    label: Text(name),
-                    selected: name == topic,
-                    onSelected: sending ? null : (_) => load(0, name),
-                  ),
-              ],
-            )
-          else
-            Panel(child: SelectableText(widget.parent!['body'])),
-          if (draft != null) ...[
-            SelectableText(draft!),
-            TextButton(
-              onPressed: sending ? null : () => setState(() => draft = null),
-              child: const Text('Discard draft'),
-            ),
-          ],
-          FilledButton.icon(
-            icon: const Icon(Icons.add),
-            onPressed: sending ? null : compose,
-            label: Text(
-              sending
-                  ? 'Sending…'
-                  : draft != null
-                  ? 'Retry sending'
-                  : widget.parent == null
-                  ? 'Start a discussion'
-                  : 'Reply',
-            ),
-          ),
-          FutureBuilder<List<Data>>(
-            future: posts,
-            builder: (c, s) {
-              if (s.connectionState != ConnectionState.done)
-                return const LinearProgressIndicator();
-              if (s.hasError)
-                return TextButton(
-                  onPressed: () => load(0),
-                  child: const Text('Could not load discussions. Retry'),
-                );
-              final feed = s.data!;
-              final paged = useSupabaseHub && !widget.h.demo;
-              return Column(
+    body: AmbientLight(
+      child: HubBody(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            previewNote(widget.h),
+            if (widget.parent == null)
+              Wrap(
+                spacing: 6,
                 children: [
-                  if (offset > 0)
-                    TextButton(
-                      onPressed: sending ? null : () => load(offset - 25),
-                      child: const Text('Newer posts'),
-                    ),
-                  if (feed.isEmpty)
-                    Text(
-                      widget.parent == null
-                          ? 'Be first to share a question.'
-                          : 'No replies yet',
-                    ),
-                  for (final p in feed.take(paged ? 25 : feed.length))
-                    Card(
-                      child: ListTile(
-                        title: Text(p['mine'] == 1 ? 'You' : 'Member'),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(p['body']),
-                            if (p['created'] != null)
-                              Text(
-                                DateFormat.yMMMd().add_jm().format(
-                                  DateTime.parse(p['created']).toLocal(),
-                                ),
-                              ),
-                            if (widget.parent == null && p['id'] != null)
-                              TextButton(
-                                onPressed: () async {
-                                  await Navigator.push(
-                                    c,
-                                    MaterialPageRoute(
-                                      builder: (_) => Community(
-                                        widget.h,
-                                        parent: p,
-                                        topic: topic,
-                                      ),
-                                    ),
-                                  );
-                                  if (mounted) load(offset);
-                                },
-                                child: Text('Replies (${p["replies"]})'),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  if (paged && feed.length > 25)
-                    TextButton(
-                      onPressed: sending ? null : () => load(offset + 25),
-                      child: const Text('Older posts'),
+                  for (final name in ['Careers', 'Projects', 'Mentor Q&A'])
+                    ChoiceChip(
+                      label: Text(name),
+                      selected: name == topic,
+                      onSelected: sending ? null : (_) => load(0, name),
                     ),
                 ],
-              );
-            },
-          ),
-        ],
+              )
+            else
+              Panel(child: SelectableText(widget.parent!['body'])),
+            if (draft != null) ...[
+              SelectableText(draft!),
+              TextButton(
+                onPressed: sending ? null : () => setState(() => draft = null),
+                child: const Text('Discard draft'),
+              ),
+            ],
+            FilledButton.icon(
+              icon: const Icon(Icons.add),
+              onPressed: sending ? null : compose,
+              label: Text(
+                sending
+                    ? 'Sending…'
+                    : draft != null
+                    ? 'Retry sending'
+                    : widget.parent == null
+                    ? 'Start a discussion'
+                    : 'Reply',
+              ),
+            ),
+            FutureBuilder<List<Data>>(
+              future: posts,
+              builder: (c, s) {
+                if (s.connectionState != ConnectionState.done)
+                  return const LinearProgressIndicator();
+                if (s.hasError)
+                  return TextButton(
+                    onPressed: () => load(0),
+                    child: const Text('Could not load discussions. Retry'),
+                  );
+                final feed = s.data!;
+                final paged = useSupabaseHub && !widget.h.demo;
+                return Column(
+                  children: [
+                    if (offset > 0)
+                      TextButton(
+                        onPressed: sending ? null : () => load(offset - 25),
+                        child: const Text('Newer posts'),
+                      ),
+                    if (feed.isEmpty)
+                      Text(
+                        widget.parent == null
+                            ? 'Be first to share a question.'
+                            : 'No replies yet',
+                      ),
+                    for (final p in feed.take(paged ? 25 : feed.length))
+                      Card(
+                        child: ListTile(
+                          title: Text(p['mine'] == 1 ? 'You' : 'Member'),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p['body']),
+                              if (p['created'] != null)
+                                Text(
+                                  DateFormat.yMMMd().add_jm().format(
+                                    DateTime.parse(p['created']).toLocal(),
+                                  ),
+                                ),
+                              if (widget.parent == null && p['id'] != null)
+                                TextButton(
+                                  onPressed: () async {
+                                    await Navigator.push(
+                                      c,
+                                      MaterialPageRoute(
+                                        builder: (_) => Community(
+                                          widget.h,
+                                          parent: p,
+                                          topic: topic,
+                                        ),
+                                      ),
+                                    );
+                                    if (mounted) load(offset);
+                                  },
+                                  child: Text('Replies (${p["replies"]})'),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (paged && feed.length > 25)
+                      TextButton(
+                        onPressed: sending ? null : () => load(offset + 25),
+                        child: const Text('Older posts'),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     ),
   );

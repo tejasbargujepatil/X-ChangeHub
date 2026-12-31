@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import '../../core/design_system/scenes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -172,8 +173,8 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
     final me = context.watch<AuthProvider?>()?.currentUser;
     return Scaffold(
       appBar: AppBar(title: const Text('Find Learning Partners')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
+      body: AmbientLight(child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -189,7 +190,7 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
                 labelText: 'Select a skill',
                 prefixIcon: Icon(Icons.school),
               ),
-              items: AppConfig.popularSkills.map((skill) {
+              items: {if(widget.initialSkill!=null) widget.initialSkill!, ...AppConfig.popularSkills}.map((skill) {
                 return DropdownMenuItem(value: skill, child: Text(skill));
               }).toList(),
               onChanged: _isLoading
@@ -273,7 +274,7 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

@@ -40,7 +40,7 @@ void main() {
           'billing': {'play': true},
         }
         ..plans = [
-          {'id': 'premium', 'days': 30, 'amount': 29900},
+          {'id': 'premium', 'days': 30, 'amount': 49900},
         ];
       h.billing.playPackage = false;
       expect(h.billing.available, isFalse);
@@ -77,7 +77,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(locked);
       await t.pumpAndSettle();
-      expect(find.text('₹299 / 30 days'), findsOneWidget);
+      expect(find.text('₹499 / 30 days'), findsOneWidget);
       expect(find.text(h.billing.unavailableReason), findsOneWidget);
       expect(t.takeException(), isNull);
     },

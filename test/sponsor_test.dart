@@ -3,11 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xchangehub/screens/growth/sponsor.dart';
 import 'package:xchangehub/services/growth.dart';
 
+class _Member extends Growth {
+  _Member() : super(false);
+  @override
+  bool get demo => false;
+}
+
 void main() {
   testWidgets('one dismissible placement only for confirmed free accounts', (
     t,
   ) async {
-    final h = Growth(false);
+    final h = _Member();
     Future<void> render() =>
         t.pumpWidget(MaterialApp(home: Scaffold(body: SponsorSlot(h))));
     await render();

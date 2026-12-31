@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import '../growth/membership.dart';
 import '../../services/growth.dart';
 import '../xubi_tour.dart';
@@ -52,7 +53,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: SingleChildScrollView(
+      body: AmbientLight(child: SingleChildScrollView(
         child: Column(
           children: [
             if (hub != null)
@@ -62,7 +63,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             Container(
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: sky,
                 borderRadius: BorderRadius.circular(28),
@@ -240,7 +241,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 20),
           ],
         ),
-      ),
+      )),
     );
   }
 

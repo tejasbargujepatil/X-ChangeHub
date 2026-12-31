@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import '../../core/design_system/scenes.dart';
 
 import 'package:flutter/material.dart';
@@ -31,43 +32,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
         actions: const [NotificationIcon()],
         toolbarHeight: 70,
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await authProvider.loadCurrentUser();
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // User Stats Card
-              if (user != null) _buildStatsCard(user),
-              const SizedBox(height: 24),
+      body: AmbientLight(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await authProvider.loadCurrentUser();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // User Stats Card
+                if (user != null) _buildStatsCard(user),
+                const SizedBox(height: 24),
 
-              // Quick Actions
-              _buildQuickActions(context),
-              const SizedBox(height: 24),
+                // Quick Actions
+                _buildQuickActions(context),
+                const SizedBox(height: 24),
 
-              // Popular skills
-              _buildSectionHeader(
-                'Popular skills',
-                onViewAll: () {
-                  Navigator.push(
+                // Popular skills
+                _buildSectionHeader(
+                  'Popular skills',
+                  onViewAll: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const FindMatchesScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildTrendingSkills(),
+                const SizedBox(height: 24),
+
+                FilledButton.icon(
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Find a skill to teach'),
+                  onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const FindMatchesScreen(),
+                      builder: (_) => const BrowseLearningRequestsScreen(),
                     ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildTrendingSkills(),
-              const SizedBox(height: 24),
-
-              // Recent Activity Banner
-              _buildActivityBanner(),
-            ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -153,43 +164,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           )
           .toList(),
-    );
-  }
-
-  Widget _buildActivityBanner() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: AppTheme.successGradient,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.tips_and_updates, color: Colors.white, size: 40),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Start Learning Today!',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Find peers or post on Learning Board',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.white.withOpacity(0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

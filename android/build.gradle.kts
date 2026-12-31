@@ -18,6 +18,8 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+apply(from = "file-picker-sdk.gradle")
+
 subprojects {
     project.evaluationDependsOn(":app")
 }

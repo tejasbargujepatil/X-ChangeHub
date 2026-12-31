@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import 'story_header.dart';
 import '../../services/supabase_profile.dart';
 import 'package:flutter/material.dart';
@@ -208,7 +209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               : null,
           title: const Text('Join XChangeHub'),
         ),
-        body: SafeArea(
+        body: AmbientLight(child: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 550),
@@ -437,7 +438,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
   }

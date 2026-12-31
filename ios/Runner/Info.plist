@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSMicrophoneUsageDescription</key><string>Use the microphone for spoken interview answers and calls.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe your answers for mock interview feedback.</string>
     <key>FirebaseCrashlyticsCollectionEnabled</key><false/>
     <key>firebase_performance_collection_enabled</key><false/>
 	<key>CFBundleDevelopmentRegion</key>

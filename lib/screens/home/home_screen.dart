@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import '../../core/design_system/scenes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -116,17 +117,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         return Scaffold(
           body: pages,
-          bottomNavigationBar: SafeArea(
+          bottomNavigationBar: AmbientLight(child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(28),
+              padding: const EdgeInsets.all(8),
+              child: GlassDock(
                 child: NavigationBar(
                   height: 72,
                   selectedIndex: index,
                   onDestinationSelected: select,
-                  backgroundColor: Colors.white,
+                  backgroundColor: Colors.transparent,elevation:0,
                   indicatorColor: [lilac, mint, sun, peach, sky][index],
                   destinations: const [
                     NavigationDestination(
@@ -155,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-          ),
+          )),
         );
       },
     );

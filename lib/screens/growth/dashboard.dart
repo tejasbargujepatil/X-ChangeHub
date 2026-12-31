@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import 'daily_mission.dart';
 import 'coach.dart' show DailyQuiz;
 import 'challenges.dart';
@@ -25,11 +26,11 @@ void message(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text)));
 Widget heading(String text) => Padding(
-  padding: const EdgeInsets.only(top: 21, bottom: 10),
+  padding: const EdgeInsets.only(top: 24, bottom: 8),
   child: Text(
     text,
     style: const TextStyle(
-      fontSize: 19,
+      fontSize: 20,
       fontWeight: FontWeight.w800,
       color: ink,
     ),
@@ -42,16 +43,16 @@ Widget tile(
   VoidCallback tap, {
   Color color = violet,
 }) => Container(
-  margin: const EdgeInsets.only(bottom: 9),
+  margin: const EdgeInsets.only(bottom: 8),
   decoration: BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
+    color: const Color(0xeaffffff),
+    borderRadius: BorderRadius.circular(16),
     border: Border.all(color: const Color(0xffe6e7f3)),
   ),
   child: Material(
     type: MaterialType.transparency,
     child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       leading: CircleAvatar(
         backgroundColor: color.withValues(alpha: .1),
         child: Icon(icon, color: color),
@@ -96,7 +97,7 @@ Widget banner(
         ),
       ),
       Padding(
-        padding: const EdgeInsets.all(21),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -185,12 +186,12 @@ class Dashboard extends StatelessWidget {
         ),
         actions: [if (!h.guest) const NotificationIcon()],
       ),
-      body: ListenableBuilder(
+      body: AmbientLight(child: ListenableBuilder(
         listenable: h,
         builder: (c, _) => RefreshIndicator(
           onRefresh: h.load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               previewNote(h),
               StudioHero(
@@ -318,7 +319,7 @@ class Dashboard extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -332,10 +333,10 @@ class GuestPeers extends StatelessWidget {
     appBar: AppBar(
       title: Text(circles ? 'Mini Group Activities' : 'Discover Peers'),
     ),
-    body: ListenableBuilder(
+    body: AmbientLight(child: ListenableBuilder(
       listenable: h,
       builder: (c, _) => ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         children: [
           previewNote(h),
           Text(circles ? 'Study circles' : 'Test exchanges · tap to connect'),
@@ -394,7 +395,7 @@ class GuestPeers extends StatelessWidget {
             ),
         ],
       ),
-    ),
+    )),
   );
 }
 
@@ -404,8 +405,8 @@ class GuestMarket extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(title: const Text('Marketplace')),
-    body: ListView(
-      padding: const EdgeInsets.all(18),
+    body: AmbientLight(child: ListView(
+      padding: const EdgeInsets.all(16),
       children: [
         previewNote(h),
         const FeaturePanel(
@@ -419,7 +420,7 @@ class GuestMarket extends StatelessWidget {
           child: const Text('Back to sign in'),
         ),
       ],
-    ),
+    )),
   );
 }
 
@@ -429,8 +430,8 @@ class GuestAccount extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(title: const Text('Test profile')),
-    body: ListView(
-      padding: const EdgeInsets.all(18),
+    body: AmbientLight(child: ListView(
+      padding: const EdgeInsets.all(16),
       children: [
         previewNote(h),
         tile(
@@ -469,6 +470,6 @@ class GuestAccount extends StatelessWidget {
           () => Navigator.pop(c),
         ),
       ],
-    ),
+    )),
   );
 }

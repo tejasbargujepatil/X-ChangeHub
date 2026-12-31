@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import 'package:flutter/material.dart';
 
 const midnight = Color(0xff191936),
@@ -97,14 +98,12 @@ class StudioHero extends StatelessWidget {
   final String? action;
   final VoidCallback? tap;
   @override
-  Widget build(BuildContext context) => Material(
-    color: tint,
-    borderRadius: BorderRadius.circular(28),
-    clipBehavior: Clip.antiAlias,
+  Widget build(BuildContext context) => StudioSurface(
+    tint: tint,
     child: InkWell(
       onTap: tap,
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(Grid8.section),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -114,7 +113,7 @@ class StudioHero extends StatelessWidget {
                 color: midnight,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.5,
-                fontSize: 11,
+                fontSize: 12,
               ),
             ),
             Row(
@@ -140,7 +139,9 @@ class StudioHero extends StatelessWidget {
                     ],
                   ),
                 ),
-                const CustomPaint(size: Size(94, 104), painter: Scout()),
+                if (MediaQuery.sizeOf(context).width >= 360 &&
+                    MediaQuery.textScalerOf(context).scale(16) < 22)
+                  const CustomPaint(size: Size(96, 104), painter: Scout()),
               ],
             ),
             if (action != null)
@@ -166,22 +167,25 @@ class StudioGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (c, b) {
-      final columns = b.maxWidth >= 620 ? 4 : 2;
+      final wideText = MediaQuery.textScalerOf(c).scale(16) >= 22;
+      final columns = b.maxWidth < 256 || (wideText && b.maxWidth < 400)
+          ? 1
+          : b.maxWidth >= 640 && !wideText
+          ? 4
+          : 2;
       return Wrap(
-        spacing: 10,
-        runSpacing: 10,
+        spacing: Grid8.inset,
+        runSpacing: Grid8.inset,
         children: [
           for (final item in items)
             SizedBox(
-              width: (b.maxWidth - 10 * (columns - 1)) / columns,
-              child: Material(
-                color: item.$3,
-                borderRadius: BorderRadius.circular(23),
-                clipBehavior: Clip.antiAlias,
+              width: (b.maxWidth - Grid8.inset * (columns - 1)) / columns,
+              child: StudioSurface(
+                tint: item.$3,
                 child: InkWell(
                   onTap: item.$4,
                   child: Padding(
-                    padding: const EdgeInsets.all(13),
+                    padding: const EdgeInsets.all(Grid8.inset),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

@@ -6,13 +6,13 @@ void main() {
   test('Only a single exact India plan can open checkout', () {
     ProductDetails item({
       String id = 'premium_30_days',
-      double amount = 299,
+      double amount = 499,
       String currency = 'INR',
     }) => ProductDetails(
       id: id,
       title: 'Premium',
       description: '30 days',
-      price: '₹299',
+      price: '₹499',
       rawPrice: amount,
       currencyCode: currency,
     );

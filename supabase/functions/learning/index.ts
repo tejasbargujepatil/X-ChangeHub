@@ -1,3 +1,5 @@
+import { audioInterview, audioEnabled } from "../_shared/audio_interview.ts";
+import { interview } from "../_shared/interview.ts";
 import { channels, prepaid } from "../_shared/prepaid.ts";
 import { groupEvent } from "../_shared/group_events.ts";
 import { observe, service } from "../_shared/operations.ts";
@@ -221,6 +223,17 @@ export async function handler(req: Request) {
       const own = (table: string, extra = "") =>
         api("/rest/v1/" + table + "?user_id=eq." + user + extra);
       if (await suspension(user)) return reply(423);
+      if (body.action === "roadmapSync") {
+        if (typeof body.plan !== "string" || !/^[a-f0-9]{64}$/.test(body.plan) ||
+          ![body.seed, body.patch].every((obj) => obj && typeof obj === "object" &&
+            !Array.isArray(obj) && Object.entries(obj).every(([k,v]) =>
+              /^[0-3]([.](read|practice|project|peer))?$/.test(k) && typeof v === "boolean"))) return reply(400);
+        return reply(200, await api("/rest/v1/rpc/sync_roadmap","POST",{
+          actor:user,plan:body.plan,seed:body.seed,patch:body.patch,
+        }));
+      }
+      if (body.action === "audioInterview") return session.verified ? await audioInterview(user, body) : reply(403);
+      if (body.action === "interview") return session.verified ? await interview(user, body) : reply(403);
       if (body.action === "campus") {
         if (!session.verified) return reply(403);
         if (!["join", "leave", "board"].includes(body.op)) return reply(400);
@@ -401,6 +414,7 @@ export async function handler(req: Request) {
             : 900;
         return reply(200, {
           uid,
+          audioInterview: premium && session.verified && audioEnabled(),
           sponsor: premium ? null : sponsor(),
           billingAccount: user,
           billingVerified: session.verified,
@@ -424,7 +438,7 @@ export async function handler(req: Request) {
             ...(await own("prepaid_receipts")).map((p: any) => ({
               id: p.id,
               title: "Premium · " + p.provider,
-              amount: 29900,
+              amount: p.amount_paise,
               state: "captured",
               sandbox: false,
               created: Date.parse(p.created_at),

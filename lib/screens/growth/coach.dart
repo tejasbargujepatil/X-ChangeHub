@@ -1,3 +1,5 @@
+import '../../core/design_system/light.dart';
+import 'skill_map.dart';
 import 'task_help.dart';
 import 'studio_art.dart';
 import 'dart:convert';
@@ -171,62 +173,64 @@ class _DailyQuizState extends State<DailyQuiz> {
     final won = done.contains('quiz');
     return Scaffold(
       appBar: AppBar(title: const Text('Daily practice')),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          StudioHero(
-            'DAILY QUIZ   /   BEST ${d["best"]}',
-            "${d['points']} points",
-            "+ ${d['today']} today · Resets at midnight IST",
-            tint: sun,
-          ),
-          _space,
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final hit in d['week'])
-                Icon(
-                  hit ? Icons.check_circle : Icons.circle_outlined,
-                  color: hit ? _gold : null,
-                  semanticLabel: hit ? 'Active' : 'Missed',
-                ),
-            ],
-          ),
-          _space,
-          Text(d['question'], style: _bold),
-          if (!won) TaskHelp(widget.h, d['question']),
-          _space,
-          for (int i = 0; i < 4; i++)
-            AnswerCard(
-              i,
-              d['choices'][i],
-              won || busy ? null : () => answer(i),
+      body: AmbientLight(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            StudioHero(
+              'DAILY QUIZ   /   BEST ${d["best"]}',
+              "${d['points']} points",
+              "+ ${d['today']} today · Resets at midnight IST",
+              tint: sun,
             ),
-          if (busy) const LinearProgressIndicator(),
-          if (error != null) Text(error!),
-          if (d['why'] != null)
-            Text('${won ? "Solved!" : "Try again."} ${d["why"]}'),
-          _space,
-          const Text('Ways to earn', style: _bold),
-          for (final e in const {
-            'visit': 'Visit the hub · 1',
-            'quiz': 'Solve today’s quiz · 5',
-            'exchange': 'Connect with a peer · 15',
-            'lesson': 'Pass a mentor review · 10',
-          }.entries)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                done.contains(e.key)
-                    ? Icons.check_circle
-                    : Icons.circle_outlined,
+            _space,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final hit in d['week'])
+                  Icon(
+                    hit ? Icons.check_circle : Icons.circle_outlined,
+                    color: hit ? _gold : null,
+                    semanticLabel: hit ? 'Active' : 'Missed',
+                  ),
+              ],
+            ),
+            _space,
+            Text(d['question'], style: _bold),
+            if (!won) TaskHelp(widget.h, d['question']),
+            _space,
+            for (int i = 0; i < 4; i++)
+              AnswerCard(
+                i,
+                d['choices'][i],
+                won || busy ? null : () => answer(i),
               ),
-              title: Text(e.value),
+            if (busy) const LinearProgressIndicator(),
+            if (error != null) Text(error!),
+            if (d['why'] != null)
+              Text('${won ? "Solved!" : "Try again."} ${d["why"]}'),
+            _space,
+            const Text('Ways to earn', style: _bold),
+            for (final e in const {
+              'visit': 'Visit the hub · 1',
+              'quiz': 'Solve today’s quiz · 5',
+              'exchange': 'Connect with a peer · 15',
+              'lesson': 'Pass a mentor review · 10',
+            }.entries)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  done.contains(e.key)
+                      ? Icons.check_circle
+                      : Icons.circle_outlined,
+                ),
+                title: Text(e.value),
+              ),
+            const Text(
+              'Once daily per activity. New challenges earn 25 points each, separate from XP.',
             ),
-          const Text(
-            'Each activity counts once per day. Every new skill challenge you solve adds 25 points. Learning points are separate from profile XP.',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -235,7 +239,8 @@ class _DailyQuizState extends State<DailyQuiz> {
 class CareerCoach extends StatefulWidget {
   final Growth h;
   final bool startChat;
-  const CareerCoach(this.h, {super.key, this.startChat = false});
+  final String? prompt;
+  const CareerCoach(this.h, {super.key, this.startChat = false, this.prompt});
   @override
   State<CareerCoach> createState() => _CoachState();
 }
@@ -251,6 +256,7 @@ class _CoachState extends State<CareerCoach> {
   void initState() {
     super.initState();
     identity = widget.h.owner;
+    draft.text = widget.prompt ?? "";
     chat = widget.startChat || !widget.h.premium;
     work.addListener(saveDraft);
     run('view');
@@ -513,382 +519,428 @@ class _CoachState extends State<CareerCoach> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: ListView(
-          controller: scroll,
-          padding: const EdgeInsets.all(18),
-          children: [
-            if (s != null) ...[
-              if (widget.h.premium && !chat) ...[
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: _ink,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              finished
-                                  ? 'ALL BADGES EARNED'
-                                  : 'MISSION ${stage + 1}  /  5',
-                              style: const TextStyle(
-                                color: _gold,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.5,
+      body: AmbientLight(
+        child: SafeArea(
+          child: ListView(
+            controller: scroll,
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (s != null) ...[
+                if (widget.h.premium && !chat) ...[
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _ink,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                finished
+                                    ? 'ALL BADGES EARNED'
+                                    : 'MISSION ${stage + 1}  /  5',
+                                style: const TextStyle(
+                                  color: _gold,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.5,
+                                ),
                               ),
-                            ),
-                            Text(
-                              profile?['goal'] ?? 'Your career',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 23,
-                                fontWeight: FontWeight.bold,
+                              Text(
+                                profile?['goal'] ?? 'Your career',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            Text(
-                              finished ? 'Ready to apply' : stops[stage],
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox.square(
-                        dimension: 64,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox.expand(
-                              child: CircularProgressIndicator(
-                                value: stage / 5,
-                                color: _gold,
-                                backgroundColor: Colors.white24,
-                                strokeWidth: 6,
+                              Text(
+                                finished ? 'Ready to apply' : stops[stage],
+                                style: const TextStyle(color: Colors.white70),
                               ),
-                            ),
-                            Text(
-                              '$stage/5',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _space,
-              ],
-              if (widget.h.premium)
-                SegmentedButton<int>(
-                  segments: [
-                    for (int i = 0; i < 2; i++)
-                      ButtonSegment(value: i, label: Text(tabs[i])),
-                  ],
-                  selected: {chat ? 1 : 0},
-                  onSelectionChanged: busy
-                      ? null
-                      : (v) => setState(() => chat = v.first == 1),
-                ),
-              _space,
-              if (s['ready'] != true)
-                TextButton.icon(
-                  onPressed: busy ? null : () => run('view'),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Mentor unavailable · Retry'),
-                ),
-              if (s['remaining'] != null)
-                Wrap(
-                  spacing: 14,
-                  children: [
-                    Text('${s["remaining"]} tokens available'),
-                    if (s['sessionLimit'] != null)
-                      Text(
-                        '${s["freeChat"] == true ? "Day" : "8 hours"} · ${s["sessionLeft"]}/${s["sessionLimit"]}',
-                      ),
-                    if (s['weekLimit'] != null)
-                      Text('Week · ${s["weekLeft"]}/${s["weekLimit"]}'),
-                  ],
-                ),
-              if (s['remaining'] == 0)
-                OutlinedButton(
-                  onPressed: busy || resetTicket != null ? null : askReset,
-                  child: Text(resetTicket ?? 'Request token reset'),
-                ),
-              _space,
-              if (s['needsPlan'] == true)
-                const Text(
-                  'Set your career goal in Learn to start the journey.',
-                )
-              else if (chat) ...[
-                StudioHero(
-                  'MENTOR CHAT',
-                  profile?['goal'] ?? 'Ask your mentor',
-                  'Choose a prompt or write your own.',
-                  tint: mint,
-                ),
-                if (s['ready'] == true)
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final e in const {
-                        'Show an example':
-                            'Walk me through a practical example.',
-                        'Interview me':
-                            'Ask me one interview question and wait for my answer.',
-                        'Give me a hint':
-                            'Give me a hint for my current challenge without solving it.',
-                      }.entries)
-                        ActionChip(
-                          label: Text(e.key),
-                          onPressed: busy
-                              ? null
-                              : () {
-                                  draft.text = e.value;
-                                  scroll.animateTo(
-                                    scroll.position.maxScrollExtent,
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeOut,
-                                  );
-                                },
-                        ),
-                    ],
-                  ),
-                _space,
-                for (final pair in history) ...[
-                  bubble(pair['ask'], true),
-                  bubble(pair['answer'], false),
-                ],
-                if (s['ready'] == true)
-                  input(draft, 'Ask your mentor', 'Send', 'chat'),
-              ] else if (!playing || lesson == null) ...[
-                QuestRoad(
-                  stage: stage,
-                  active: lesson == null ? 'Start mission' : 'Resume',
-                  open: (i) {
-                    if (i < stage) {
-                      final entries = progress.where((e) => e['stage'] == i);
-                      showModalBottomSheet(
-                        context: c,
-                        showDragHandle: true,
-                        builder: (_) => ListView(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.all(20),
-                          children: [
-                            Text(stops[i], style: _bold),
-                            for (final e in entries)
-                              ListTile(
-                                title: Text(e['work']),
-                                subtitle: Text(e['review']['feedback']),
-                              ),
-                          ],
-                        ),
-                      );
-                    } else if (lesson != null) {
-                      setState(() => playing = true);
-                      saveDraft();
-                    } else if (canAsk) {
-                      run('lesson');
-                    } else {
-                      ScaffoldMessenger.of(c).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Check mentor availability and token balance above.',
+                            ],
                           ),
                         ),
-                      );
-                    }
-                  },
-                ),
+                        SizedBox.square(
+                          dimension: 64,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox.expand(
+                                child: CircularProgressIndicator(
+                                  value: stage / 5,
+                                  color: _gold,
+                                  backgroundColor: Colors.white24,
+                                  strokeWidth: 6,
+                                ),
+                              ),
+                              Text(
+                                '$stage/5',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _space,
+                ],
+                if (widget.h.premium)
+                  SegmentedButton<int>(
+                    segments: [
+                      for (int i = 0; i < 2; i++)
+                        ButtonSegment(value: i, label: Text(tabs[i])),
+                    ],
+                    selected: {chat ? 1 : 0},
+                    onSelectionChanged: busy
+                        ? null
+                        : (v) => setState(() => chat = v.first == 1),
+                  ),
                 _space,
-                if (!finished)
-                  FilledButton.icon(
+                if (s['ready'] != true)
+                  TextButton.icon(
+                    onPressed: busy ? null : () => run('view'),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Mentor unavailable · Retry'),
+                  ),
+                if (s['remaining'] != null)
+                  Wrap(
+                    spacing: 14,
+                    children: [
+                      Text('${s["remaining"]} tokens available'),
+                      if (s['sessionLimit'] != null)
+                        Text(
+                          '${s["freeChat"] == true ? "Day" : "8 hours"} · ${s["sessionLeft"]}/${s["sessionLimit"]}',
+                        ),
+                      if (s['weekLimit'] != null)
+                        Text('Week · ${s["weekLeft"]}/${s["weekLimit"]}'),
+                    ],
+                  ),
+                if (s['remaining'] == 0)
+                  OutlinedButton(
+                    onPressed: busy || resetTicket != null ? null : askReset,
+                    child: Text(resetTicket ?? 'Request token reset'),
+                  ),
+                _space,
+                if (s['needsPlan'] == true)
+                  const Text(
+                    'Set your career goal in Learn to start the journey.',
+                  )
+                else if (chat) ...[
+                  StudioHero(
+                    'MENTOR CHAT',
+                    profile?['goal'] ?? 'Ask your mentor',
+                    'Choose a prompt or write your own.',
+                    tint: mint,
+                  ),
+                  if (s['ready'] == true)
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final e in const {
+                          'Show an example':
+                              'Walk me through a practical example.',
+                          'Interview me':
+                              'Ask me one interview question and wait for my answer.',
+                          'Give me a hint':
+                              'Give me a hint for my current challenge without solving it.',
+                        }.entries)
+                          ActionChip(
+                            label: Text(e.key),
+                            onPressed: busy
+                                ? null
+                                : () {
+                                    draft.text = e.value;
+                                    scroll.animateTo(
+                                      scroll.position.maxScrollExtent,
+                                      duration: const Duration(
+                                        milliseconds: 300,
+                                      ),
+                                      curve: Curves.easeOut,
+                                    );
+                                  },
+                          ),
+                      ],
+                    ),
+                  _space,
+                  for (final pair in history) ...[
+                    bubble(pair['ask'], true),
+                    bubble(pair['answer'], false),
+                  ],
+                  if (s['ready'] == true)
+                    input(draft, 'Ask your mentor', 'Send', 'chat'),
+                ] else if (!playing || lesson == null) ...[
+                  if (profile?['goal'] is String &&
+                      identity != null &&
+                      widget.h.path?['result']?['weeks'] is List)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.account_tree_outlined),
+                      label: const Text('Explore skill map'),
+                      onPressed: busy
+                          ? null
+                          : () {
+                              Navigator.push(
+                                c,
+                                MaterialPageRoute(
+                                  builder: (page) => SkillMap(
+                                    h: widget.h,
+                                    goal: profile!['goal'],
+                                    weeks: widget.h.path!['result']['weeks'],
+                                    owner: identity!,
+                                    ask: (prompt) {
+                                      Navigator.pop(page);
+                                      if (!mounted ||
+                                          identity != widget.h.owner)
+                                        return;
+                                      setState(() {
+                                        chat = true;
+                                        draft.text = prompt;
+                                      });
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback((_) {
+                                            if (mounted && scroll.hasClients)
+                                              scroll.jumpTo(
+                                                scroll.position.maxScrollExtent,
+                                              );
+                                          });
+                                    },
+                                  ),
+                                ),
+                              );
+                            },
+                    ),
+                  QuestRoad(
+                    stage: stage,
+                    active: lesson == null ? 'Start mission' : 'Resume',
+                    open: (i) {
+                      if (i < stage) {
+                        final entries = progress.where((e) => e['stage'] == i);
+                        showModalBottomSheet(
+                          context: c,
+                          showDragHandle: true,
+                          builder: (_) => ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              Text(stops[i], style: _bold),
+                              for (final e in entries)
+                                ListTile(
+                                  title: Text(e['work']),
+                                  subtitle: Text(e['review']['feedback']),
+                                ),
+                            ],
+                          ),
+                        );
+                      } else if (lesson != null) {
+                        setState(() => playing = true);
+                        saveDraft();
+                      } else if (canAsk) {
+                        run('lesson');
+                      } else {
+                        ScaffoldMessenger.of(c).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Check mentor availability and token balance above.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  _space,
+                  if (!finished)
+                    FilledButton.icon(
+                      onPressed: busy
+                          ? null
+                          : lesson != null
+                          ? () {
+                              setState(() => playing = true);
+                              saveDraft();
+                            }
+                          : canAsk
+                          ? () => run('lesson')
+                          : null,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: Text(
+                        lesson == null
+                            ? 'Start ${stops[stage]}'
+                            : 'Resume mission',
+                      ),
+                    ),
+                  if (finished)
+                    const Text(
+                      'All five done! Tap a badge to review.',
+                    ),
+                  if (progress.isNotEmpty) ...[
+                    Text(
+                      progress.last['review']['pass']
+                          ? 'Review passed'
+                          : 'Try one revision',
+                      style: _bold,
+                    ),
+                    SelectableText(progress.last['review']['feedback']),
+                    _space,
+                    Text('Next step · ${progress.last["review"]["next"]}'),
+                    _space,
+                  ],
+                ] else ...[
+                  TextButton.icon(
                     onPressed: busy
                         ? null
-                        : lesson != null
-                        ? () {
-                            setState(() => playing = true);
+                        : () {
+                            setState(() => playing = false);
                             saveDraft();
-                          }
-                        : canAsk
-                        ? () => run('lesson')
-                        : null,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(
-                      lesson == null
-                          ? 'Start ${stops[stage]}'
-                          : 'Resume mission',
+                          },
+                    icon: const Icon(Icons.route),
+                    label: const Text('View road'),
+                  ),
+                  if (saved) const Text('Draft saved on this device'),
+                  if (progress.isNotEmpty && progress.last['stage'] == stage)
+                    Text(progress.last['review']['feedback']),
+                  Card(
+                    child: ExpansionTile(
+                      key: ValueKey((
+                        lesson['title'],
+                        question,
+                        lesson['passed'],
+                      )),
+                      initiallyExpanded:
+                          lesson['passed'] != true &&
+                          question == 0 &&
+                          answers.isEmpty,
+                      leading: const Icon(Icons.auto_stories_rounded),
+                      title: Text(lesson['title'], style: _bold),
+                      childrenPadding: const EdgeInsets.all(16),
+                      children: [SelectableText(lesson['lesson'])],
                     ),
                   ),
-                if (finished)
-                  const Text(
-                    'Five missions complete. Revisit a badge to see your work or practise in Mentor chat.',
-                  ),
-                if (progress.isNotEmpty) ...[
-                  Text(
-                    progress.last['review']['pass']
-                        ? 'Review passed'
-                        : 'Try one revision',
-                    style: _bold,
-                  ),
-                  SelectableText(progress.last['review']['feedback']),
                   _space,
-                  Text('Next step · ${progress.last["review"]["next"]}'),
-                  _space,
-                ],
-              ] else ...[
-                TextButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () {
-                          setState(() => playing = false);
-                          saveDraft();
-                        },
-                  icon: const Icon(Icons.route),
-                  label: const Text('View road'),
-                ),
-                if (saved) const Text('Draft saved on this device'),
-                if (progress.isNotEmpty && progress.last['stage'] == stage)
-                  Text(progress.last['review']['feedback']),
-                Card(
-                  child: ExpansionTile(
-                    key: ValueKey((
-                      lesson['title'],
-                      question,
-                      lesson['passed'],
-                    )),
-                    initiallyExpanded:
-                        lesson['passed'] != true &&
-                        question == 0 &&
-                        answers.isEmpty,
-                    leading: const Icon(Icons.auto_stories_rounded),
-                    title: Text(lesson['title'], style: _bold),
-                    childrenPadding: const EdgeInsets.all(16),
-                    children: [SelectableText(lesson['lesson'])],
-                  ),
-                ),
-                _space,
-                if (lesson['passed'] != true) ...[
-                  const Text('Knowledge check', style: _bold),
-                  const Text(
-                    'Score at least 2 out of 3 to unlock the assignment.',
-                  ),
-                ] else
-                  const Text('Quiz passed · Assignment unlocked', style: _bold),
-                if (lesson['score'] != null && lesson['passed'] != true)
-                  Text('Last score · ${lesson["score"]}/3'),
-                if (lesson['passed'] != true)
-                  LinearProgressIndicator(value: answers.length / 3),
-                for (final i
-                    in lesson['passed'] == true ? <int>[] : [question]) ...[
-                  _space,
-                  Text(
-                    '${i + 1}. ${lesson["quiz"][i]["question"]}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  TaskHelp(
-                    widget.h,
-                    lesson['quiz'][i]['question'],
-                    onBalance: (n) {
-                      if (mounted)
-                        setState(() => state = {...?state, 'remaining': n});
-                    },
-                  ),
+                  if (lesson['passed'] != true) ...[
+                    const Text('Knowledge check', style: _bold),
+                    const Text(
+                      'Score at least 2 out of 3 to unlock the assignment.',
+                    ),
+                  ] else
+                    const Text(
+                      'Quiz passed · Assignment unlocked',
+                      style: _bold,
+                    ),
+                  if (lesson['score'] != null && lesson['passed'] != true)
+                    Text('Last score · ${lesson["score"]}/3'),
                   if (lesson['passed'] != true)
-                    for (int j = 0; j < 4; j++)
-                      AnswerCard(
-                        j,
-                        lesson['quiz'][i]['choices'][j],
-                        busy
-                            ? null
-                            : () {
-                                setState(() => answers[i] = j);
-                                saveDraft();
-                              },
-                        selected: answers[i] == j,
-                      ),
-                  if (lesson['feedback'] != null)
+                    LinearProgressIndicator(value: answers.length / 3),
+                  for (final i
+                      in lesson['passed'] == true ? <int>[] : [question]) ...[
+                    _space,
                     Text(
-                      '${lesson["feedback"][i]["correct"] ? "Correct" : "Review"} · ${lesson["feedback"][i]["why"]}',
+                      '${i + 1}. ${lesson["quiz"][i]["question"]}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                ],
-                _space,
-                if (lesson['passed'] != true)
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: busy || question == 0
-                            ? null
-                            : () {
-                                setState(() => question--);
-                                saveDraft();
-                              },
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: busy || answers[question] == null
+                    TaskHelp(
+                      widget.h,
+                      lesson['quiz'][i]['question'],
+                      onBalance: (n) {
+                        if (mounted)
+                          setState(() => state = {...?state, 'remaining': n});
+                      },
+                    ),
+                    if (lesson['passed'] != true)
+                      for (int j = 0; j < 4; j++)
+                        AnswerCard(
+                          j,
+                          lesson['quiz'][i]['choices'][j],
+                          busy
                               ? null
                               : () {
-                                  if (question == 2) {
-                                    if (answers.length == 3) run('grade');
-                                  } else {
-                                    setState(() => question++);
-                                    saveDraft();
-                                  }
+                                  setState(() => answers[i] = j);
+                                  saveDraft();
                                 },
-                          child: Text(
-                            question == 2 ? 'Check answers' : 'Next question',
+                          selected: answers[i] == j,
+                        ),
+                    if (lesson['feedback'] != null)
+                      Text(
+                        '${lesson["feedback"][i]["correct"] ? "Correct" : "Review"} · ${lesson["feedback"][i]["why"]}',
+                      ),
+                  ],
+                  _space,
+                  if (lesson['passed'] != true)
+                    Row(
+                      children: [
+                        IconButton(
+                          onPressed: busy || question == 0
+                              ? null
+                              : () {
+                                  setState(() => question--);
+                                  saveDraft();
+                                },
+                          icon: const Icon(Icons.arrow_back),
+                        ),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: busy || answers[question] == null
+                                ? null
+                                : () {
+                                    if (question == 2) {
+                                      if (answers.length == 3) run('grade');
+                                    } else {
+                                      setState(() => question++);
+                                      saveDraft();
+                                    }
+                                  },
+                            child: Text(
+                              question == 2 ? 'Check answers' : 'Next question',
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                else ...[
-                  const Text('Your assignment', style: _bold),
-                  SelectableText(lesson['challenge']),
-                  TaskHelp(
-                    widget.h,
-                    lesson['challenge'],
-                    onBalance: (n) {
-                      if (mounted)
-                        setState(() => state = {...?state, 'remaining': n});
-                    },
-                  ),
-                  _space,
-                  Text('Review criteria · ${lesson["rubric"]}'),
-                  _space,
-                  input(
-                    work,
-                    'Describe what you did',
-                    'Submit for review',
-                    'review',
-                  ),
+                      ],
+                    )
+                  else ...[
+                    const Text('Your assignment', style: _bold),
+                    SelectableText(lesson['challenge']),
+                    TaskHelp(
+                      widget.h,
+                      lesson['challenge'],
+                      onBalance: (n) {
+                        if (mounted)
+                          setState(() => state = {...?state, 'remaining': n});
+                      },
+                    ),
+                    _space,
+                    Text('Review criteria · ${lesson["rubric"]}'),
+                    _space,
+                    input(
+                      work,
+                      'Describe what you did',
+                      'Submit for review',
+                      'review',
+                    ),
+                  ],
                 ],
               ],
-            ],
-            if (s != null)
-              const Padding(
-                padding: EdgeInsets.only(top: 16),
-                child: Text(
-                  'AI uses your learning history. Chats and submissions are saved. Leave out private information.',
+              if (s != null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 16),
+                  child: Text(
+                    'AI uses your learning history. Chats and submissions are saved. Leave out private information.',
+                  ),
                 ),
-              ),
-            if (busy) const LinearProgressIndicator(),
-            if (error != null) ...[
-              Text(error!),
-              TextButton(
-                onPressed: () => run('view'),
-                child: const Text('Reload progress'),
-              ),
+              if (busy) const LinearProgressIndicator(),
+              if (error != null) ...[
+                Text(error!),
+                TextButton(
+                  onPressed: () => run('view'),
+                  child: const Text('Reload progress'),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

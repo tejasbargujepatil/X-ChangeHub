@@ -7,11 +7,13 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   cloud_firestore
   firebase_auth
+  flutter_tts
   flutter_webrtc
   iris_method_channel
   agora_rtc_engine
   permission_handler_windows
   printing
+  speech_to_text_windows
   url_launcher_windows
   share_plus
 )

@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import '../../core/design_system/scenes.dart';
 import 'members.dart';
 import '../growth/events.dart';
@@ -97,7 +98,7 @@ class _Gate extends State<AccountGate> {
           ),
         ],
       ),
-      body: Center(
+      body: AmbientLight(child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -155,7 +156,7 @@ class _Gate extends State<AccountGate> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -423,7 +424,7 @@ class _Console extends State<StaffConsole> {
               label: const Text('New content'),
             )
           : null,
-      body: Center(
+      body: AmbientLight(child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 780),
           child: Column(
@@ -440,7 +441,7 @@ class _Console extends State<StaffConsole> {
                 ),
               if (busy) const LinearProgressIndicator(),
               if (error != null)
-                Padding(padding: const EdgeInsets.all(18), child: Text(error!)),
+                Padding(padding: const EdgeInsets.all(16), child: Text(error!)),
               if (data != null) ...[
                 if (MediaQuery.viewInsetsOf(context).bottom == 0 &&
                     MediaQuery.sizeOf(context).height > 490)
@@ -607,7 +608,7 @@ class _Console extends State<StaffConsole> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -622,6 +623,10 @@ class StaffEditor extends StatefulWidget {
 
 class _Editor extends State<StaffEditor> {
   final form = GlobalKey<FormState>();
+  late bool interviewSlot =
+      row['bookable'] == true &&
+      row['kind'] == 'Mentorship' &&
+      row['title'].toString().toLowerCase().startsWith('interview:');
   late final Data row = {...widget.item};
   late bool toggle = widget.ticket
       ? row['status'] == 'Resolved'
@@ -640,6 +645,13 @@ class _Editor extends State<StaffEditor> {
   void submit(BuildContext c, bool ticket, bool publish) {
     if (!form.currentState!.validate()) return;
     form.currentState!.save();
+    if (!ticket && interviewSlot && row['kind'] == 'Mentorship') {
+      row['bookable'] = true;
+      row['capacity'] = 1;
+      if (!row['title'].toString().toLowerCase().startsWith('interview:')) {
+        row['title'] = 'Interview: ${row["title"]}';
+      }
+    }
     Navigator.pop(c, <String, dynamic>{
       if (row['id'] != null) 'id': row['id'],
       if (ticket) ...{
@@ -650,6 +662,8 @@ class _Editor extends State<StaffEditor> {
           k: row[k],
         'published': publish,
         if (row['bookable'] == true) ...{
+          if (interviewSlot && row['kind'] == 'Mentorship')
+            'mentor_email': row['mentor_email'],
           for (final key in ['bookable', 'capacity', 'amount_paise'])
             key: row[key],
         },
@@ -694,10 +708,10 @@ class _Editor extends State<StaffEditor> {
       appBar: AppBar(
         title: Text(ticket ? 'Reply to ticket' : 'Premium content'),
       ),
-      body: Form(
+      body: AmbientLight(child: Form(
         key: form,
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           children: [
             if (ticket) ...[
               Text(row['email'], style: Theme.of(c).textTheme.titleMedium),
@@ -720,7 +734,62 @@ class _Editor extends State<StaffEditor> {
                 onSaved: (k) => row['kind'] = k,
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
-              field('title', 'Title', 120),
+              if (row['kind'] == 'Mentorship' &&
+                  (row['id'] == null || interviewSlot)) ...[
+                SwitchListTile(
+                  value: interviewSlot,
+                  onChanged: row['id'] != null
+                      ? null
+                      : (x) => setState(() => interviewSlot = x),
+                  title: const Text('One-to-one mock interview · 60 min'),
+                  subtitle: const Text(
+                    'Enter the agreed rate for this slot. Include the mentor’s name, role and experience in the public details.',
+                  ),
+                ),
+                if (interviewSlot)
+                  TextFormField(
+                    key: const ValueKey('mentorAccount'),
+                    initialValue: row['mentor_email'],
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Mentor account email',
+                      helperText: 'Private · Use a registered account',
+                    ),
+                    validator: (v) =>
+                        RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(v?.trim() ?? '')
+                        ? null
+                        : 'Enter the registered mentor email',
+                    onSaved: (v) => row['mentor_email'] = v!.trim(),
+                  ),
+                if (interviewSlot)
+                  TextFormField(
+                    key: const ValueKey('mentorRate'),
+                    initialValue: row['amount_paise'] == null
+                        ? null
+                        : (row['amount_paise'] ~/ 100).toString(),
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Hourly rate in INR (0 for free)',
+                    ),
+                    validator: (v) {
+                      final fee = int.tryParse(v ?? '');
+                      if (fee == null || fee < 0 || fee > 1000000)
+                        return 'Enter whole rupees';
+                      if (row['starts_at'] == null ||
+                          !DateTime.parse(
+                            row['starts_at'],
+                          ).isAfter(DateTime.now()))
+                        return 'Choose a future date and time';
+                      return null;
+                    },
+                    onSaved: (v) => row['amount_paise'] = int.parse(v!) * 100,
+                  ),
+              ],
+              field(
+                'title',
+                'Title',
+                interviewSlot && row['id'] == null ? 109 : 120,
+              ),
               field('details', 'Details and instructions', 4000, lines: 5),
               field('url', 'HTTPS link (optional)', 2048),
               ListTile(
@@ -824,7 +893,7 @@ class _Editor extends State<StaffEditor> {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 }

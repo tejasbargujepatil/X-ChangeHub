@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-const premiumPaise = 29900;
+const premiumPaise = 49900;
 bool isPremiumPlan(Map<String,dynamic> p) => p['id']=='premium' && p['amount']==premiumPaise && p['days']==30;
 const testRelease = bool.fromEnvironment("HUB_TEST_RELEASE");
 const preview = kDebugMode && bool.fromEnvironment('HUB_PREVIEW');
@@ -26,6 +26,10 @@ class HubError implements Exception{
 }
 
 Data mobileRequest(String endpoint,Data body)=>{...body,'action':endpoint,if(endpoint=='mentor')'provider':'jarvislabs'};
+
+class VerificationNeeded extends HubError {
+ VerificationNeeded():super('Verify your email, then refresh here. Your draft will stay on this screen.');
+}
 
 class Growth extends ChangeNotifier{
  Growth(this.guest);
@@ -53,8 +57,22 @@ class Growth extends ChangeNotifier{
   changed();
   if(demo)await prefs.setString(key,jsonEncode(data));
  }
+ Future<bool> checkInterviewEmail({required bool send}) async {
+  final user=FirebaseAuth.instance.currentUser;
+  if(user==null || user.uid!=owner) throw HubError('Sign in again.');
+  await user.reload().timeout(const Duration(seconds:12));
+  final current=FirebaseAuth.instance.currentUser;
+  if(current==null || current.uid!=user.uid) throw HubError('Account changed.');
+  if(current.emailVerified){
+   await current.getIdToken(true).timeout(const Duration(seconds:12));
+   if(owner!=current.uid) throw HubError('Account changed.');
+   return true;
+  }
+  if(send) await current.sendEmailVerification().timeout(const Duration(seconds:12));
+  return false;
+ }
  Future<dynamic> request(String endpoint,[Data body=const {},String? bearer])async{
-  final viaHub=useSupabaseHub||endpoint=='groupEvent';
+  final viaHub=useSupabaseHub||endpoint=='groupEvent'||endpoint=='interview'||endpoint=='audioInterview';
   const origin=String.fromEnvironment('STUDIO_ORIGIN');
   final base=Uri.parse(origin.isEmpty&&kIsWeb?Uri.base.origin:origin);
   if(!viaHub && base.scheme!='https'&&!['localhost','127.0.0.1'].contains(base.host))throw HubError('Learning services need a secure server connection.');
@@ -67,6 +85,18 @@ class Growth extends ChangeNotifier{
   final access=viaHub?await FirebaseAuth.instance.currentUser?.getIdToken():bearer??session;
   if(viaHub && (access==null||identity!=owner))throw HubError('Please sign in again.');
   final r=await http.post(viaHub?learningEndpoint:base.replace(path:'/api/$endpoint'),headers:{'Authorization':'Bearer $access','Content-Type':'application/json'},body:jsonEncode(viaHub?mobileRequest(endpoint,body):body)).timeout(const Duration(seconds:50));
+  if(endpoint=='audioInterview' && r.statusCode!=200)throw HubError(r.statusCode==429?'One streaming start per hour. Voice mode is available.':'Stream unavailable. Check verification or use Voice mode.');
+  if(endpoint=='interview' && r.statusCode==403 && body['op']=='practice' && identity==owner)throw VerificationNeeded();
+  if(endpoint=='interview' && r.statusCode!=200)throw HubError(const {
+    400:'Check the interview fields and answer length.',
+    401:'Sign in again to start your interview.',
+    403:'Check your verified email and interview access.',
+    409:'Finish setting up your profile and try again.',
+    423:'Account access is suspended.',
+    429:'Wait five seconds before trying again.',
+    502:'The interviewer could not finish this turn. Your draft is saved on this screen. Try again.',
+    503:'AI interviews are temporarily unavailable. Please try later.',
+  }[r.statusCode]??'Interview unavailable. Your draft is still here.');
   if(endpoint=='groupEvent' && ['list','manage'].contains(body['op']) && r.statusCode==409) throw MissingEventProfile();
   if(endpoint=='groupEvent' && r.statusCode!=200)throw HubError(const {400:'Check the event details and local start time.',401:'Your session expired. Sign in again.',403:'Check your verified email and event permissions.',404:'Event ended or no longer published.',409:'Event or profile changed. Refresh and retry.',423:'Account access is suspended.',429:'Wait a moment and retry.'}[r.statusCode]??'Event service unavailable. Tap to retry.');
   if(r.statusCode!=200)throw HubError(const {401:'Sign in again to continue.',403:'Access restricted. Check your plan and verified email.',409:'Seat unavailable or another room is still active.',410:'Daily study time used. Resets at midnight IST.',429:'Please wait a moment and retry.'}[r.statusCode]??'Service unavailable. Please retry.');

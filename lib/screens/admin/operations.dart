@@ -79,10 +79,10 @@ class _Sales extends StatelessWidget {
       children: [
         Text('Prepaid purchases · Last 30 days',
             style: Theme.of(context).textTheme.titleMedium),
-        Text('₹${(play + web) * 299} at list price',
+        Text('₹${(play + web) * 499} at list price',
             style: Theme.of(context).textTheme.headlineSmall),
         Text('Google Play $play · Web $web · ${summary["members"]} linked buyers'),
-        const Text('Estimate at ₹299 per receipt. Excludes adjustments for refunds, fees, taxes and discounts.'),
+        const Text('Estimate at ₹499 per receipt. Excludes adjustments for refunds, fees, taxes and discounts.'),
       ],
     );
   }

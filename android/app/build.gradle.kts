@@ -68,6 +68,11 @@ android {
             if (previewBuild) applicationIdSuffix = ".preview"
         }
         release {
+            // Build a signed control to isolate release-only optimizer failures.
+            if (providers.gradleProperty("xchStartupControl").orNull == "true") {
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
             proguardFiles("firebase-registrars.pro", "xch-razorpay.pro", "workmanager.pro")
             signingConfig = signingConfigs.getByName("release")
         }

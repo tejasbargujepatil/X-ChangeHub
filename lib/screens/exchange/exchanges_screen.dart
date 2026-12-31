@@ -1,3 +1,4 @@
+import '../../core/design_system/light.dart';
 import '../growth/practice.dart';
 import 'find_matches_screen.dart';
 import '../growth/events.dart';
@@ -85,7 +86,7 @@ class _ExchangesScreenState extends State<ExchangesScreen>
           ),
         ],
       ),
-      body: Column(
+      body: AmbientLight(child: Column(
         children: [
           SizedBox(
             height: 58,
@@ -135,7 +136,7 @@ class _ExchangesScreenState extends State<ExchangesScreen>
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 
@@ -523,12 +524,14 @@ class _ExchangesScreenState extends State<ExchangesScreen>
           ),
         ),
         const SizedBox(height: 12),
-        ListTile(
+        ExpansionTile(
           leading: Icon(icon),
           title: const Text('How exchanges work'),
-          subtitle: const Text(
-            'Offer a skill, agree on a time and join a peer call from Active. Mark it complete afterwards.',
-          ),
+          children: const [
+            ListTile(leading: Icon(Icons.swap_horiz),title:Text('Offer a skill and pick a time')),
+            ListTile(leading: Icon(Icons.videocam_outlined),title:Text('Join from Active')),
+            ListTile(leading: Icon(Icons.done),title:Text('Mark complete after the call')),
+          ],
         ),
         ListTile(
           leading: const Icon(Icons.school_outlined),
@@ -556,7 +559,7 @@ class ExchangeInfo extends StatelessWidget {
   final SkillExchangeModel exchange;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

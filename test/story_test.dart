@@ -4,6 +4,12 @@ import 'package:xchangehub/screens/auth/register_screen.dart';
 import 'package:xchangehub/screens/growth/membership.dart';
 import 'package:xchangehub/services/growth.dart';
 
+class _Member extends Growth {
+  _Member() : super(false);
+  @override
+  bool get demo => false;
+}
+
 void main() {
   testWidgets(
     'The signup story builds a profile and keeps edits through navigation',
@@ -42,11 +48,11 @@ void main() {
     },
   );
   testWidgets('Get Premium opens the plan for a free member', (t) async {
-    final h = Growth(false)..loaded = true;
+    final h = _Member()..loaded = true;
     await t.pumpWidget(MaterialApp(home: Scaffold(body: PlanCard(h))));
     await t.tap(find.text('Get Premium'));
     await t.pumpAndSettle();
-    expect(find.text('₹299 / 30 days'), findsOneWidget);
+    expect(find.text('₹499 / 30 days'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }
