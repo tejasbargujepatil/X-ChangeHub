@@ -224,6 +224,7 @@ class Dashboard extends StatelessWidget {
                     if (c.mounted) await h.load();
                   },
                 ),
+              SponsorSlot(h, active: active,key:ValueKey(user?.uid)),
               if(user!=null && h.data['uid']==user.uid) StudyTip(user.uid,h),
               PlanCard(h),
               const SizedBox(height: 14),
@@ -321,7 +322,6 @@ class Dashboard extends StatelessWidget {
                 label: 'Open Learning hub',
                 onTap: () => select(2),
               ),
-              SponsorSlot(h, active: active),
             ],
           ),
         ),

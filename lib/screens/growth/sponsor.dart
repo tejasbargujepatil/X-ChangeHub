@@ -12,10 +12,13 @@ class SponsorSlot extends StatefulWidget {
   State<SponsorSlot> createState() => _Slot();
 }
 
-class _Slot extends State<SponsorSlot> {
+class _Slot extends State<SponsorSlot> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   bool hidden = false;
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final h = widget.h;
     if (!widget.active ||
         ModalRoute.isCurrentOf(context) == false ||

@@ -6,6 +6,58 @@ import 'package:xchangehub/screens/growth/sponsor.dart';
 import 'package:xchangehub/services/growth.dart';
 
 void main() {
+  testWidgets(
+    'banner collapses when empty, fits narrow screens and scrolls away',
+    (t) async {
+      Future<void> render(double w, bool loaded) async {
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: w,
+                  child: ListView(
+                    children: [
+                      BannerStrip(
+                        creative: loaded
+                            ? const ColoredBox(color: Colors.blue)
+                            : null,
+                        onDismiss: () {},
+                      ),
+                      const SizedBox(height: 1500),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      await render(400, false);
+      expect(
+        t.getSize(find.byType(BannerStrip, skipOffstage: false)).height,
+        0,
+      );
+      await render(319, true);
+      expect(
+        t.getSize(find.byType(BannerStrip, skipOffstage: false)).height,
+        0,
+      );
+      await render(320, true);
+      expect(find.byTooltip('Dismiss ad'), findsOneWidget);
+      await render(400, true);
+      expect(
+        t.getSize(find.byType(BannerStrip, skipOffstage: false)).height,
+        66,
+      );
+      await t.drag(find.byType(ListView), const Offset(0, -260));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Dismiss ad').hitTestable(), findsNothing);
+    },
+  );
+
   testWidgets('only active confirmed free Home mounts a test banner', (
     t,
   ) async {

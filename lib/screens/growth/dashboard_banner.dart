@@ -9,7 +9,7 @@ class DashboardBanner extends StatefulWidget {
   static bool get enabled =>
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
-      const bool.fromEnvironment('XCH_ADMOB', defaultValue: false);
+      const bool.fromEnvironment('XCH_ADMOB', defaultValue: kReleaseMode);
   static const unit = kReleaseMode && const bool.fromEnvironment('XCH_LIVE_ADS')
       ? 'ca-app-pub-7287062357887439/7045632216'
       : 'ca-app-pub-3940256099942544/6300978111';
@@ -72,6 +72,7 @@ class _BannerState extends State<DashboardBanner> {
           },
           onAdFailedToLoad: (a, e) {
             if (identical(ad, a)) {
+              if (mounted) setState(() => ready = false);
               ad = null;
               a.dispose();
             }
@@ -95,11 +96,10 @@ class _BannerState extends State<DashboardBanner> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        if (privacy)
-          TextButton(
-            onPressed: () async {
+    return BannerStrip(
+      onDismiss: widget.onDismiss,
+      privacy: privacy
+          ? () async {
               final old = ad;
               setState(() {
                 ready = false;
@@ -110,34 +110,75 @@ class _BannerState extends State<DashboardBanner> {
               await ConsentForm.showPrivacyOptionsForm((_) {
                 if (mounted) load();
               });
-            },
-            child: const Text('Ad privacy options'),
+            }
+          : null,
+      creative: ready && ad != null ? AdWidget(ad: ad!) : null,
+    );
+  }
+}
+
+// Leave rotation to the ad unit's refresh settings. Never slide or crop an ad.
+class BannerStrip extends StatelessWidget {
+  const BannerStrip({
+    super.key,
+    required this.creative,
+    required this.onDismiss,
+    this.privacy,
+  });
+  final Widget? creative;
+  final VoidCallback onDismiss;
+  final VoidCallback? privacy;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final show = creative != null && c.maxWidth >= 320;
+      if (!show && privacy == null) return const SizedBox.shrink();
+      final options = privacy == null
+          ? null
+          : IconButton(
+              tooltip: 'Ad privacy options',
+              onPressed: privacy,
+              icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+            );
+      if (!show) return Align(alignment: Alignment.centerRight, child: options);
+      final controls = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (options != null) options,
+          IconButton(
+            tooltip: 'Dismiss ad',
+            onPressed: onDismiss,
+            icon: const Icon(Icons.close, size: 18),
           ),
-        if (ready && ad != null)
-          LayoutBuilder(
-            builder: (context, c) {
-              if (c.maxWidth < 320) return const SizedBox.shrink();
-              return Column(
+        ],
+      );
+      final banner = SizedBox(width: 320, height: 50, child: creative);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: c.maxWidth >= 320 + 24 + (privacy == null ? 48 : 96)
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [banner, const SizedBox(width: 24), controls],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
                     children: [
-                      const Text('Advertisement'),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Dismiss ad',
-                        onPressed: widget.onDismiss,
-                        icon: const Icon(Icons.close),
+                      Expanded(
+                        child: Text(
+                          'Advertisement',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
                       ),
+                      controls,
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(width: 320, height: 50, child: AdWidget(ad: ad!)),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
+                  banner,
                 ],
-              );
-            },
-          ),
-      ],
-    );
-  }
+              ),
+      );
+    },
+  );
 }
