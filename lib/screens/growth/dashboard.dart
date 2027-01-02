@@ -1,3 +1,4 @@
+import 'practice_record.dart';
 import '../../core/design_system/light.dart';
 import 'daily_mission.dart';
 import 'coach.dart' show DailyQuiz;
@@ -201,7 +202,11 @@ class Dashboard extends StatelessWidget {
                 action: 'Discover Peers',
                 tap: () => peers(c, h),
               ),
-              if (user != null && h.data['daily'] is Data)
+              if(user!=null && h.error!=null)ListTile(
+                leading:const Icon(Icons.cloud_off),title:Text(h.cachedDay==null?'Could not refresh learning':'Last saved progress · ${h.cachedDay!['date']}'),
+                subtitle:h.cachedDay==null?null:Text('${h.cachedDay!["points"]} points · ${h.cachedDay!["streak"]} day streak'),
+                trailing:TextButton(onPressed:h.load,child:const Text('Retry'))),
+              if (user != null && h.error==null && h.data['daily'] is Data)
                 DailyMission(
                   daily: h.data['daily'],
                   skills: user.skillsToLearn,
@@ -213,12 +218,13 @@ class Dashboard extends StatelessWidget {
                     await Navigator.push(
                       c,
                       MaterialPageRoute(
-                        builder: (_) => i == 0 ? DailyQuiz(h) : Challenges(h),
+                        builder: (_) => i == 0 ? DailyQuiz(h) : Challenges(h,skills:user.skillsToLearn),
                       ),
                     );
                     if (c.mounted) await h.load();
                   },
                 ),
+              if(user!=null && h.data['uid']==user.uid) StudyTip(user.uid,h),
               PlanCard(h),
               const SizedBox(height: 14),
               Material(

@@ -46,6 +46,13 @@ class Growth extends ChangeNotifier{
  late String key;
  late final billing=Prepaid(this);
  Timer? expiry;
+ Data? cachedDay;
+ Future<void> rememberDay(String uid,Data daily)async{
+  final summary={for(final k in ['date','points','streak'])k:daily[k]};
+  if(summary['date'] is! String || summary['points'] is! int || summary['streak'] is! int)return;
+  cachedDay=summary;
+  try{await (await SharedPreferences.getInstance()).setString('daily.summary.$uid',jsonEncode(summary));}catch(_){}
+ }
  int generation=0;
  bool closed=false;
  @override void dispose(){closed=true;expiry?.cancel();billing.dispose();super.dispose();}
@@ -116,7 +123,7 @@ class Growth extends ChangeNotifier{
  Future<void> load()async{
   final requestId=++generation;
   if(!demo && data['uid']!=owner){
-   data={};plans=[];catalog=[];loaded=false;session=null;expiry?.cancel();
+   cachedDay=null;data={};plans=[];catalog=[];loaded=false;session=null;expiry?.cancel();
   }
   error=null;
   try{
@@ -141,10 +148,28 @@ class Growth extends ChangeNotifier{
     await save();
    }else{
     if(useSupabaseHub){
-     final Data account=await request('account');
+     final uid=owner;
+     Data account;
+     try{
+       account=await request('account').timeout(const Duration(seconds:15));
+     }on Exception catch(e){
+       if(e is! TimeoutException && e is! http.ClientException)rethrow;
+       if(closed || requestId!=generation || owner!=uid)return;
+       await Future<void>.delayed(const Duration(milliseconds:500));
+       if(closed || requestId!=generation || owner!=uid)return;
+       try{account=await request('account').timeout(const Duration(seconds:12));}
+       catch(_){
+         try{
+           final raw=(await SharedPreferences.getInstance()).getString('daily.summary.$uid');
+           if(raw!=null && requestId==generation && owner==uid)cachedDay=jsonDecode(raw);
+         }catch(_){}
+         rethrow;
+       }
+     }
      if(closed || requestId!=generation)return;
      if(account['uid']!=owner)throw HubError('Sign in again.');
      data=account;
+     if(uid!=null && data['daily'] is Data)unawaited(rememberDay(uid,data['daily']));
      scheduleExpiry();
      plans=List<Data>.from(account['plans']??[]);
      catalog=List<Data>.from(account['catalog']??[]);

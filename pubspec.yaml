@@ -2,7 +2,7 @@ name: xchangehub
 description: "XChangeHUb - Peer-to-Peer Learning Platform"
 publish_to: 'none'
 
-version: 1.0.30+35
+version: 1.0.32+37
 
 environment:
   sdk: ^3.10.3

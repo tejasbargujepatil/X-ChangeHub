@@ -1,3 +1,4 @@
+import 'exchange_calendar.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -41,6 +42,8 @@ class SkillExchangeService {
       final uid = _auth.currentUser?.uid;
       if (uid == null) throw Exception('Not authenticated');
 
+      final proposed=proposedTime(message);
+      if(proposed!=null)await _checkAvailability(proposed,15);
       final requester = await _userService.getUserById(uid);
       final teacher = await _userService.getUserById(teacherId);
 
@@ -159,9 +162,12 @@ class SkillExchangeService {
           .get();
       final exchange = SkillExchangeModel.fromMap(exchangeDoc.data()!);
 
+      if(!scheduledTime.isAfter(DateTime.now()))throw StateError('Choose a future time.');
+      if(exchange.teacherId!=_auth.currentUser?.uid || exchange.status!=ExchangeStatus.pending)throw StateError('Refresh your requests before scheduling.');
+      await _checkAvailability(scheduledTime,duration);
       await _firestore.collection('skill_exchanges').doc(exchangeId).update({
         'status': ExchangeStatus.accepted.name,
-        'scheduledTime': scheduledTime.toIso8601String(),
+        'scheduledTime': scheduledTime.toUtc().toIso8601String(),
         'duration': duration,
         'meetingLink': meetingLink,
       });
@@ -300,22 +306,29 @@ class SkillExchangeService {
     }
   }
 
-  // Get active exchanges (accepted and in progress)
+  Future<void> _checkAvailability(DateTime time,int duration)async{
+    if(!time.isAfter(DateTime.now()))throw StateError('Choose a future time.');
+    final bookings=await getActiveExchanges().first.timeout(const Duration(seconds:12));
+    for(final row in bookings){
+      final start=row.scheduledTime;
+      if(start!=null && overlaps(time,duration,start,row.duration??15)){
+        throw StateError('You already have an exchange then. Pick another time.');
+      }
+    }
+  }
+
+  // Scope reads to the signed-in member, including both sides of exchanges.
   Stream<List<SkillExchangeModel>> getActiveExchanges() {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return Stream.value([]);
-
-    return _firestore
-        .collection('skill_exchanges')
-        .where('status', whereIn: [ExchangeStatus.accepted.name, ExchangeStatus.inProgress.name])
-        .orderBy('scheduledTime', descending: false)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => SkillExchangeModel.fromMap(doc.data()))
-          .where((exchange) =>
-              exchange.teacherId == uid || exchange.requesterId == uid)
-          .toList();
+    return _firestore.collection('skill_exchanges')
+        .where(Filter.or(Filter('teacherId',isEqualTo:uid),Filter('requesterId',isEqualTo:uid)))
+        .snapshots().map((snapshot) {
+      final active=snapshot.docs
+          .where((doc)=>['accepted','inProgress'].contains(doc.data()['status']))
+          .map((doc)=>SkillExchangeModel.fromMap(doc.data())).toList();
+      active.sort((a,b)=>(a.scheduledTime??a.createdAt).compareTo(b.scheduledTime??b.createdAt));
+      return active;
     });
   }
 

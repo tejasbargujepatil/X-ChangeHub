@@ -23,7 +23,22 @@ assert.equal(await scalar("select amount_paise from plans where id='premium' and
 const [a,b,c,x,y]=[1,2,3,4,5].map(i=>'00000000-0000-4000-8000-00000000000'+i);
 await exec(`insert into auth.users values ('${a}'),('${b}'),('${c}');
 set role service_role;
-insert into profiles(id,display_name) select unnest(array['${a}','${b}','${c}']::uuid[]),'Test';
+insert into profiles(id,display_name) select unnest(array['${a}','${b}','${c}']::uuid[]),'Test';`);
+await exec(`begin;
+reset role;
+set local timezone='Asia/Kolkata';
+insert into learning_awards(member,day,source,points) values
+ ('${a}',current_date-9,'quiz',5),('${a}',current_date,'lesson',5),
+ ('${b}',current_date,'challenge-example',5),('${c}',current_date,'visit',1);
+insert into prepaid_receipts(id,user_id,provider,created_at) values
+ ('first','${a}','play',now()-interval '3 days'),
+ ('again','${a}','play',now()),('earlier','${b}','razorpay',now()-interval '40 days');
+set role service_role;`);
+assert.deepEqual(await scalar('select prepaid_summary()'),{
+ play:2,web:0,members:1,weekly:2,previous:1,returning:1,eligible:1,converted:1
+});
+assert.equal(await scalar("select has_function_privilege('authenticated','public.prepaid_summary()','execute')"),false);
+await exec(`rollback;
 insert into skill_exchanges(id,requester_id,teacher_id,skill,status)
  values ('${x}','${a}','${b}','SQL','accepted'),('${y}','${a}','${b}','Dart','pending');
 insert into chats values ('${x}');

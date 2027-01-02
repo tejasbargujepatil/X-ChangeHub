@@ -54,6 +54,7 @@ void main() {
                 child: VoiceTurn(
                   key: ValueKey(pause),
                   handsFree: true,
+                  allowOverlap: true,
                   question: 'Explain a decision',
                   answer: answer,
                   busy: false,
@@ -246,6 +247,116 @@ void main() {
       await t.tap(find.text('Finish answer'));
       await t.pump();
       expect(find.text('Finish answer'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 100));
+    },
+  );
+  testWidgets(
+    'speaker mode reads the whole question before mic and reopens on silence',
+    (t) async {
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final messenger = t.binding.defaultBinaryMessenger;
+      const speaker = MethodChannel('flutter_tts'),
+          mic = MethodChannel('plugin.csdcorp.com/speech_to_text');
+      final speech = Completer<int>();
+      var listens = 0;
+      final utterances = <String>[];
+      String? voice;
+      messenger.setMockMethodCallHandler(speaker, (c) async {
+        if (c.method == 'getVoices')
+          return [
+            for (final v in ['online', 'normal', 'high'])
+              {
+                'name': v,
+                'locale': 'en-US',
+                'quality': v == 'online' ? 'very high' : v,
+                'network_required': v == 'online' ? '1' : '0',
+              },
+          ];
+        if (c.method == 'setVoice') voice = c.arguments['name'];
+        if (c.method == 'speak') {
+          utterances.add(c.arguments.toString());
+          return speech.future;
+        }
+        return 1;
+      });
+      messenger.setMockMethodCallHandler(mic, (c) async {
+        if (c.method == 'listen') listens++;
+        return true;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(speaker, null);
+        messenger.setMockMethodCallHandler(mic, null);
+      });
+      final answer = TextEditingController();
+      addTearDown(answer.dispose);
+      const question = 'Good example. What did you learn?';
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: VoiceTurn(
+                question: question,
+                answer: answer,
+                busy: false,
+                handsFree: true,
+                onType: () {},
+                onSubmit: () => fail('no answer'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      expect(voice, 'high');
+      expect(utterances.single, contains(question));
+      expect(listens, 0);
+      speech.complete(1);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(listens, 1);
+      await messenger.handlePlatformMessage(
+        mic.name,
+        mic.codec.encodeMethodCall(
+          const MethodCall(
+            'notifyError',
+            '{"errorMsg":"error_speech_timeout","permanent":false}',
+          ),
+        ),
+        (_) {},
+      );
+      await t.pump(const Duration(milliseconds: 600));
+      expect(listens, 2);
+      Future<void> say(String words) async {
+        await messenger.handlePlatformMessage(
+          mic.name,
+          mic.codec.encodeMethodCall(
+            MethodCall(
+              'textRecognition',
+              '{"alternates":[{"recognizedWords":"$words","confidence":0.99}],"resultType":2}',
+            ),
+          ),
+          (_) {},
+        );
+        await t.pump();
+      }
+
+      await say('I picked SQL because');
+      await t.pump(const Duration(milliseconds: 500));
+      expect(listens, 3);
+      await say('we needed transactions');
+      expect(answer.text, 'I picked SQL because we needed transactions');
+      await t.ensureVisible(find.text('Keep talking'));
+      await t.tap(find.text('Keep talking'));
+      await t.pump();
+      expect(listens, 4);
+      await say('start over');
+      await t.pump(const Duration(milliseconds: 500));
+      expect(answer.text, isEmpty);
+      expect(listens, 5);
+      await t.tap(find.text('Pause hands-free call'));
+      await t.pump(const Duration(seconds: 2));
+      expect(listens, 5);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 100));
     },

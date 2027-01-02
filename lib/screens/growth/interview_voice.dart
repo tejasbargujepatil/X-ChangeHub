@@ -36,6 +36,7 @@ class VoiceTurn extends StatefulWidget {
     required this.onSubmit,
     required this.busy,
     this.handsFree = false,
+    this.allowOverlap = false,
     this.playbackOnly = false,
     this.submitLabel = 'Send answer',
     this.onLocalSave,
@@ -43,7 +44,7 @@ class VoiceTurn extends StatefulWidget {
   final String question;
   final TextEditingController answer;
   final VoidCallback onType, onSubmit;
-  final bool busy, handsFree, playbackOnly;
+  final bool busy, handsFree, playbackOnly, allowOverlap;
   final String submitLabel;
   final VoidCallback? onLocalSave;
 
@@ -60,6 +61,7 @@ class _VoiceTurnState extends State<VoiceTurn>
   bool speaking = false, listening = false, foreground = true;
   int generation = 0, playback = 0;
   bool interrupted = false, paused = false;
+  bool audioFailed = false, resumeMic = false;
   int restarts = 0;
   bool dictating = false, finalizing = false;
   Timer? restart;
@@ -104,13 +106,27 @@ class _VoiceTurnState extends State<VoiceTurn>
               (v) =>
                   v['locale'].toString().startsWith(language) &&
                   v['name'] is String &&
-                  v['network_required'].toString() != 'true' &&
+                  !const {
+                    '1',
+                    'true',
+                  }.contains(v['network_required'].toString()) &&
+                  !v['features'].toString().toLowerCase().contains(
+                    'notinstalled',
+                  ) &&
                   !v['name'].toString().contains('network'),
             )
             .toList();
         int rank(Map v) =>
             (v['locale'] == locale ? 1000 : 0) +
-            (int.tryParse(v['quality'].toString()) ?? 0);
+            (const {
+                  'very high': 500,
+                  'high': 400,
+                  'normal': 300,
+                  'low': 200,
+                  'very low': 100,
+                }[v['quality']] ??
+                int.tryParse(v['quality'].toString()) ??
+                0);
         available.sort((a, b) => rank(b).compareTo(rank(a)));
         if (available.isNotEmpty) {
           final v = available.first;
@@ -162,9 +178,33 @@ class _VoiceTurnState extends State<VoiceTurn>
     }
   }
 
+  void keepTalking() {
+    if (!canTalk || countdown == 0) return;
+    timer?.cancel();
+    setState(() => countdown = 0);
+    unawaited(record());
+  }
+
   void review(String transcript) {
     if (!canTalk || !widget.handsFree || transcript.trim().isEmpty) return;
     final id = generation;
+    // Android can finalize a phrase in the middle of a longer answer.
+    final unfinished = RegExp(
+      r'(?:^|\s)(and|because|then|so|but|for example|और|क्योंकि|आणि|कारण)[,.… ]*$',
+      caseSensitive: false,
+    ).hasMatch(transcript);
+    if (unfinished && transcript.length < 1450 && restarts < 4) {
+      restarts++;
+      final turn = generation;
+      timer = Timer(const Duration(milliseconds: 400), () {
+        if (canTalk &&
+            generation == turn &&
+            widget.answer.text == transcript &&
+            !listening)
+          unawaited(record());
+      });
+      return;
+    }
     setState(() => countdown = 2);
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted || generation != id) {
@@ -198,6 +238,11 @@ class _VoiceTurnState extends State<VoiceTurn>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
+    if (foreground && resumeMic) {
+      resumeMic = false;
+      if (canTalk && !listening && !speaking && widget.answer.text.isEmpty)
+        unawaited(record());
+    }
     if (!foreground && state != AppLifecycleState.inactive) {
       if (widget.handsFree) paused = true;
       stop();
@@ -206,6 +251,8 @@ class _VoiceTurnState extends State<VoiceTurn>
   }
 
   void stop() {
+    resumeMic = false;
+    final hadOutput = speaking;
     finalizing = false;
     endDictation();
     playback++;
@@ -214,7 +261,7 @@ class _VoiceTurnState extends State<VoiceTurn>
     countdown = 0;
     speaking = false;
     listening = false;
-    tts.stop().catchError((_) => 0);
+    if (hadOutput) tts.stop().catchError((_) => 0);
     if (speech.isAvailable) {
       speech.errorListener = null;
       speech.statusListener = null;
@@ -234,6 +281,7 @@ class _VoiceTurnState extends State<VoiceTurn>
     final id = ++playback;
     final live = widget.handsFree && widget.answer.text.isEmpty;
     setState(() {
+      audioFailed = false;
       interrupted = false;
       restarts = 0;
       speaking = true;
@@ -244,42 +292,52 @@ class _VoiceTurnState extends State<VoiceTurn>
       if (!canTalk || playback != id) return;
       await tuneVoice().timeout(const Duration(seconds: 3), onTimeout: () {});
       if (!canTalk || playback != id) return;
-      // Arm recognition before output so the first syllables aren't lost.
-      if (live) await record(overlap: true);
+      // Android speech recognizers may duck playback and transcribe the
+      // loudspeaker. Only arm both paths for explicit headset use.
+      if (live && widget.allowOverlap) await record(overlap: true);
       if (!canTalk || playback != id) return;
-      final phrases = widget.question
-          .replaceAll(RegExp(r'[*#_]'), '')
-          .split(RegExp(r'(?<=[.!?।])\s+'));
-      for (final phrase in phrases) {
-        if (!canTalk || playback != id) return;
-        if (phrase.trim().isEmpty) continue;
-        await tts
-            .setPitch(phrase.trim().endsWith('?') ? 1.03 : .99)
-            .timeout(const Duration(seconds: 2), onTimeout: () => 0)
-            .catchError((_) => 0);
-        if (!canTalk || playback != id) return;
+      final question = widget.question.replaceAll(RegExp(r'[*#_]'), '').trim();
+      if (question.isEmpty) throw StateError('question');
+      // One native utterance keeps audio focus through sentence boundaries.
+      Future<void> speak() async {
         final result = await tts
-            .speak(phrase.trim())
+            .speak(question, focus: !widget.allowOverlap)
             .timeout(const Duration(seconds: 60));
         if (result != 1) throw StateError('speaker');
-        if (phrase != phrases.last)
-          await Future<void>.delayed(const Duration(milliseconds: 260));
       }
+
+      try {
+        await speak();
+      } catch (_) {
+        if (playback != id || !canTalk) return;
+        // Some installed voices report success at selection but lack local data.
+        await tts.stop().timeout(const Duration(seconds: 2));
+        if (playback != id || !canTalk) return;
+        await tts
+            .setLanguage(
+              RegExp(r'[ऀ-ॿ]').hasMatch(question) ? 'hi-IN' : 'en-US',
+            )
+            .timeout(const Duration(seconds: 3));
+        if (playback != id || !canTalk) return;
+        await speak();
+      }
+      if (live && !widget.allowOverlap)
+        await Future<void>.delayed(const Duration(milliseconds: 250));
     } catch (_) {
       if (mounted && playback == id) {
         tts.stop().catchError((_) => 0);
-        hint = 'Audio unavailable. Read the question below.';
+        audioFailed = true;
       }
     } finally {
       if (mounted && playback == id) {
         setState(() => speaking = false);
         // Some Android recognizers end on silence before playback finishes.
-        if (live &&
-            !listening &&
-            hint.isEmpty &&
-            canTalk &&
-            widget.answer.text.isEmpty) {
-          unawaited(record());
+        if (live && !listening && widget.answer.text.isEmpty) {
+          if (canTalk) {
+            unawaited(record());
+          } else if (!foreground && !paused) {
+            resumeMic = true;
+          }
         }
       }
     }
@@ -294,13 +352,42 @@ class _VoiceTurnState extends State<VoiceTurn>
       hint = message;
       generation++;
     });
+    // Release the previous recognizer timer before starting another segment.
+    if (speech.isAvailable) unawaited(speech.cancel().catchError((_) {}));
   }
 
   void silence() {
     finish();
+    if (widget.handsFree &&
+        !speaking &&
+        widget.answer.text.isNotEmpty &&
+        canTalk) {
+      setState(
+        () => hint = 'Your answer is saved here. Continue speaking or send it.',
+      );
+      return;
+    }
     if (dictating) {
       emptySegments++;
       continueDictation();
+      return;
+    }
+    if (!speaking &&
+        widget.handsFree &&
+        widget.answer.text.trim().isEmpty &&
+        canTalk &&
+        restarts < 4) {
+      final turn = generation;
+      final id = playback;
+      restarts++;
+      timer = Timer(const Duration(milliseconds: 500), () {
+        if (turn == generation &&
+            id == playback &&
+            canTalk &&
+            !listening &&
+            !speaking)
+          record();
+      });
       return;
     }
     if (!speaking ||
@@ -360,16 +447,20 @@ class _VoiceTurnState extends State<VoiceTurn>
       if (!mounted || id != generation) return;
       if (!foreground) {
         endDictation();
+        resumeMic = widget.handsFree && ok && !paused;
         finish('Tap the mic again when ready.');
         return;
       }
       if (!ok) throw StateError('microphone');
       speech.errorListener = (error) {
         if (generation != id) return;
-        if (dictating &&
+        if ((dictating || widget.handsFree) &&
+            !finalizing &&
             [
               'error_no_match',
               'error_speech_timeout',
+              'error_recognizer_busy',
+              'error_busy',
             ].contains(error.errorMsg)) {
           silence();
           return;
@@ -420,6 +511,20 @@ class _VoiceTurnState extends State<VoiceTurn>
                 .toLowerCase()
                 .replaceAll(RegExp(r'[^a-z ]'), '')
                 .trim();
+            if (const {
+              'start over',
+              'restart answer',
+              'let me start again',
+            }.contains(command)) {
+              finish();
+              widget.answer.clear();
+              final turn = generation;
+              timer = Timer(const Duration(milliseconds: 400), () {
+                if (canTalk && generation == turn && !listening)
+                  unawaited(record());
+              });
+              return;
+            }
             if (const {
               'pause',
               'pause call',
@@ -547,6 +652,8 @@ class _VoiceTurnState extends State<VoiceTurn>
                           : () {
                               if (speaking) {
                                 interrupt();
+                                if (widget.handsFree && !listening)
+                                  unawaited(record());
                               } else {
                                 play();
                               }
@@ -586,7 +693,17 @@ class _VoiceTurnState extends State<VoiceTurn>
             ),
             label: Text(paused ? 'Resume call' : 'Pause hands-free call'),
           ),
-        if (widget.handsFree && hint.isEmpty)
+        if (countdown > 0)
+          FilledButton.icon(
+            onPressed: keepTalking,
+            icon: const Icon(Icons.mic),
+            label: const Text('Keep talking'),
+          ),
+        if (audioFailed)
+          const Text(
+            'Playback failed. Check media volume and the installed speech voice.',
+          ),
+        if (widget.handsFree && hint.isEmpty && !audioFailed)
           ExpansionTile(
             title: const Text('Question transcript'),
             children: [SelectableText(widget.question)],
@@ -616,7 +733,7 @@ class _VoiceTurnState extends State<VoiceTurn>
                         ? paused
                               ? 'Mic off'
                               : listening && widget.handsFree
-                              ? 'Mic on · Say “repeat” or “pause”'
+                              ? 'Mic on · Say “repeat”, “pause” or “start over”'
                               : listening || dictating
                               ? 'Mic on'
                               : 'Tap the mic to answer.'

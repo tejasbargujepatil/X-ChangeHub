@@ -17,6 +17,7 @@ void main() {
     final me = user('self', []);
     final results = rankPeers(me, [
       user('a', []),
+      user('a', []),
       user('b', ['Sql']),
       me,
       user('c', [' JAVA ', 'SQL']),

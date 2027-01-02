@@ -3,7 +3,20 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/user_model.dart';
 import '../models/portfolio_item_model.dart';
 
+typedef PeerPage = ({List<UserModel> users, String? next});
+
 class UserService {
+  Future<PeerPage> peerPage(String skill, String? after) async {
+    const size = 15;
+    var query = _firestore.collection('users')
+        .where('skillsToTeach', arrayContains: skill)
+        .orderBy(FieldPath.documentId);
+    if (after != null) query = query.startAfter([after]);
+    final docs = (await query.limit(size+1).get()).docs;
+    return (users: [for(final d in docs.take(size)) UserModel.fromMap({...d.data(),'uid':d.id})],
+      next: docs.length > size ? docs[size-1].id : null);
+  }
+
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 

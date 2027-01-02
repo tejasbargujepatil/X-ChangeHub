@@ -94,7 +94,7 @@ class SkillExchangeModel {
       ),
       message: map['message'],
       scheduledTime: map['scheduledTime'] != null 
-          ? DateTime.parse(map['scheduledTime']) 
+          ? DateTime.tryParse(map['scheduledTime'].toString())?.toLocal()
           : null,
       duration: map['duration'],
       meetingLink: map['meetingLink'],

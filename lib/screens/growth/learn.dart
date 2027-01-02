@@ -207,6 +207,7 @@ class Learn extends StatelessWidget {
                         Campus(
                           (args) async =>
                               await h.request('campus', args) as Data,
+                          practice: (_) => Challenges(h),
                         ),
                       ),
                     ),

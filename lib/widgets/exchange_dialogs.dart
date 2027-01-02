@@ -1,3 +1,5 @@
+import '../services/exchange_calendar.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import '../../config/theme.dart';
@@ -24,6 +26,20 @@ class RequestExchangeDialog extends StatefulWidget {
 }
 
 class _RequestExchangeDialogState extends State<RequestExchangeDialog> {
+  DateTime? suggested;
+  Future<void> propose() async{
+    final now=DateTime.now();
+    final day=await showDatePicker(context:context,firstDate:now,lastDate:now.add(const Duration(days:90)),initialDate:now.add(const Duration(days:1)));
+    if(day==null||!mounted)return;
+    final time=await showTimePicker(context:context,initialTime:TimeOfDay.now());
+    if(time==null||!mounted)return;
+    final value=DateTime(day.year,day.month,day.day,time.hour,time.minute);
+    if(!value.isAfter(DateTime.now())){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a future time.')));
+      return;
+    }
+    setState(()=>suggested=value);
+  }
   String? _selectedSkillToOffer;
   final _messageController = TextEditingController();
 
@@ -165,6 +181,8 @@ class _RequestExchangeDialogState extends State<RequestExchangeDialog> {
                   ),
                   const SizedBox(height: 16),
 
+                  OutlinedButton.icon(onPressed:propose, icon:const Icon(Icons.event_available),label:Text(suggested==null?'Suggest a time':DateFormat.yMMMd().add_jm().format(suggested!))),
+                  if(suggested!=null)TextButton(onPressed:()=>setState(()=>suggested=null),child:const Text('Remove proposed time')),
                   // Message (Optional)
                   Text(
                     "Add a message (optional)",
@@ -259,7 +277,7 @@ class _RequestExchangeDialogState extends State<RequestExchangeDialog> {
                         }
                         Navigator.pop(context, {
                           'skillOffered': _selectedSkillToOffer == 'none' ? null : _selectedSkillToOffer,
-                          'message': _messageController.text.trim(),
+                          'message': [if(suggested!=null)proposal(suggested!),_messageController.text.trim()].join('\n').trim(),
                         });
                       },
                       child: const Text('Send Request'),
@@ -341,20 +359,16 @@ class ScheduleExchangeDialog extends StatefulWidget {
 class _ScheduleExchangeDialogState extends State<ScheduleExchangeDialog> {
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
-  int _duration = 60; // minutes
-  
-  // Default Google Meet link for all exchanges
-  static const String _defaultMeetLink = 'https://meet.google.com/mqd-mrrv-afq';
-  final TextEditingController _meetLinkController = TextEditingController(
-    text: _defaultMeetLink,
-  );
-  
-  @override
-  void dispose() {
-    _meetLinkController.dispose();
-    super.dispose();
+  int _duration=15;
+  DateTime? get proposed=>proposedTime(widget.exchange.message);
+  @override void initState(){
+    super.initState();
+    final time=proposed;
+    if(time!=null && time.isAfter(DateTime.now()) && time.isBefore(DateTime.now().add(const Duration(days:91)))){
+      _selectedDate=time;
+      _selectedTime=TimeOfDay.fromDateTime(time);
+    }
   }
-
   Future<void> _pickDate() async {
     final date = await showDatePicker(
       context: context,
@@ -362,7 +376,7 @@ class _ScheduleExchangeDialogState extends State<ScheduleExchangeDialog> {
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 90)),
     );
-    if (date != null) {
+    if (mounted && date != null) {
       setState(() {
         _selectedDate = date;
       });
@@ -374,7 +388,7 @@ class _ScheduleExchangeDialogState extends State<ScheduleExchangeDialog> {
       context: context,
       initialTime: TimeOfDay.now(),
     );
-    if (time != null) {
+    if (mounted && time != null) {
       setState(() {
         _selectedTime = time;
       });
@@ -538,7 +552,7 @@ class _ScheduleExchangeDialogState extends State<ScheduleExchangeDialog> {
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
-                    children: [30, 60, 90, 120].map((minutes) {
+                    children: [15, 30, 60, 90, 120].map((minutes) {
                       final isSelected = _duration == minutes;
                       return ChoiceChip(
                         label: Text('$minutes min'),
@@ -553,64 +567,8 @@ class _ScheduleExchangeDialogState extends State<ScheduleExchangeDialog> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Google Meet Link Input
-                  Text(
-                    'Google Meet Link',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _meetLinkController,
-                    readOnly: true,
-                    decoration: InputDecoration(
-                      hintText: 'Google Meet link',
-                      prefixIcon: const Icon(Icons.video_call, color: Color(0xFF4285F4)),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: Color(0xFF4285F4), width: 2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      filled: true,
-                      fillColor: Colors.grey.shade50,
-                    ),
-                    keyboardType: TextInputType.url,
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4285F4).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFF4285F4).withOpacity(0.3),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.info_outline,
-                          color: Color(0xFF4285F4),
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'All skill exchanges use this shared Google Meet room. Join at your scheduled time!',
-                            style: TextStyle(
-                              color: Colors.grey.shade700,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  if(proposed!=null)Text('Requested time · ${DateFormat.yMMMd().add_jm().format(proposed!)}'),
+                  const Text('Join from My Exchanges. Free accounts have 15 minutes of peer video per day.'),
                 ],
               ),
             ),
@@ -633,13 +591,16 @@ class _ScheduleExchangeDialogState extends State<ScheduleExchangeDialog> {
                       onPressed: _scheduledDateTime == null
                           ? null
                           : () {
-                              final meetLink = _meetLinkController.text.trim();
+                              if(!_scheduledDateTime!.isAfter(DateTime.now())){
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a future time.')));
+                                return;
+                              }
                               
                               // Return the schedule data
                               Navigator.pop(context, {
                                 'scheduledTime': _scheduledDateTime,
                                 'duration': _duration,
-                                'meetingLink': meetLink.isNotEmpty ? meetLink : null,
+                                'meetingLink': null,
                               });
                             },
                       child: const Text('Schedule Exchange'),

@@ -5,7 +5,8 @@ import 'dashboard.dart';
 
 class Challenges extends StatefulWidget {
   final Growth hub;
-  const Challenges(this.hub, {super.key});
+  final List<String> skills;
+  const Challenges(this.hub, {super.key, this.skills = const []});
   @override
   State<Challenges> createState() => _Challenges();
 }
@@ -35,6 +36,19 @@ class _Challenges extends State<Challenges> {
   @override
   Widget build(BuildContext context) {
     final items = List<Data>.from(board?['items'] ?? []);
+    final interests = widget.skills
+        .map((s) => s.trim().toLowerCase())
+        .where((s) => s.isNotEmpty)
+        .toSet();
+    final suggested = items
+        .where(
+          (i) =>
+              i['won'] != true &&
+              interests.contains(i['topic'].toString().trim().toLowerCase()),
+        )
+        .toList();
+    items.removeWhere(suggested.contains);
+    items.insertAll(0, suggested);
     final wins = items.where((i) => i['won'] == true).length;
     return Scaffold(
       appBar: AppBar(
@@ -93,7 +107,9 @@ class _Challenges extends State<Challenges> {
                 for (final item in items)
                   tile(
                     item['won'] ? Icons.check_circle : Icons.bolt,
-                    item['title'],
+                    suggested.contains(item)
+                        ? 'For you · ${item["title"]}'
+                        : item['title'],
                     '${item["topic"]} · ${item["won"] ? "Solved" : "25 points"}',
                     () async {
                       await Navigator.push(

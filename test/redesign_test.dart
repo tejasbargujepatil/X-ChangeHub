@@ -27,6 +27,11 @@ UserModel member(String id) => UserModel(
 );
 
 class LocalAccount extends ChangeNotifier implements AuthProvider {
+  void switchTo(String uid) {
+    currentUser = member(uid);
+    notifyListeners();
+  }
+
   @override
   UserModel? currentUser;
   @override
@@ -60,6 +65,44 @@ class LocalAccount extends ChangeNotifier implements AuthProvider {
 }
 
 void main() {
+  testWidgets('partner pages deduplicate peers and isolate account caches', (
+    t,
+  ) async {
+    final account = LocalAccount()..currentUser = member('a');
+    final calls = <String?>[];
+    await t.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: account,
+        child: MaterialApp(
+          home: FindMatchesScreen(
+            initialSkill: 'Flutter',
+            fetchPage: (skill, after) async {
+              calls.add(after);
+              return after == null
+                  ? (users: [member('a'), member('b')], next: 'b')
+                  : (users: [member('b'), member('c')], next: null);
+            },
+          ),
+        ),
+      ),
+    );
+    Future<void> tap(String label) async {
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    await tap('Find Matches');
+    await tap('Show more partners');
+    expect(find.text('Test Member b'), findsOneWidget);
+    expect(find.text('Test Member c'), findsOneWidget);
+    expect(find.text('Show more partners'), findsNothing);
+    account.switchTo('b');
+    await t.pumpAndSettle();
+    expect(find.text('Test Member c'), findsNothing);
+    await tap('Find Matches');
+    expect(find.text('Test Member b'), findsNothing);
+    expect(calls, [null, 'b', null]);
+  });
   testWidgets('Login connects forgot password to Firebase provider', (t) async {
     final a = LocalAccount();
     await t.pumpWidget(
@@ -116,6 +159,7 @@ void main() {
   });
   testWidgets('Search, request callback and exchange details', (t) async {
     String? skill;
+    var searches = 0;
     bool sent = false;
     Future<void> show(Widget w) => t.pumpWidget(
       MaterialApp(
@@ -127,6 +171,7 @@ void main() {
       MaterialApp(
         home: FindMatchesScreen(
           search: (s) async {
+            searches++;
             skill = s;
             return [member('b')];
           },
@@ -143,6 +188,12 @@ void main() {
     await t.tap(find.text('Find Matches'));
     await t.pumpAndSettle();
     expect(skill, 'Flutter');
+    await t.tap(find.text('Find Matches'));
+    await t.pumpAndSettle();
+    expect(searches, 1);
+    await t.tap(find.byTooltip('Refresh partners'));
+    await t.pumpAndSettle();
+    expect(searches, 2);
     await t.tap(find.text('Connect'));
     expect(sent, isTrue);
     for (final status in ExchangeStatus.values) {

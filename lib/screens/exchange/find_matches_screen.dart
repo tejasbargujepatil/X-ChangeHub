@@ -22,27 +22,43 @@ List<String> mutualSkills(UserModel me, UserModel peer) {
 }
 
 List<UserModel> rankPeers(UserModel me, List<UserModel> peers) {
+  final seen = <String>{me.uid, ''};
   final ranks = [
     for (final (index, peer) in peers.indexed)
-      if (peer.uid != me.uid)
-        (peer: peer, score: mutualSkills(me, peer).length, index: index),
+      if (seen.add(peer.uid))
+        (
+          peer: peer,
+          score: mutualSkills(me, peer).length,
+          interests: mutualSkills(peer, me).length,
+          experience: peer.completedExchanges.clamp(0, 10),
+          index: index,
+        ),
   ];
-  ranks.sort(
-    (a, b) => a.score == b.score
-        ? a.index.compareTo(b.index)
-        : b.score.compareTo(a.score),
-  );
+  ranks.sort((a, b) {
+    final comparisons = [
+      b.score.compareTo(a.score),
+      b.interests.compareTo(a.interests),
+      b.experience.compareTo(a.experience),
+      b.peer.lastActive.compareTo(a.peer.lastActive),
+    ];
+    return comparisons.firstWhere(
+      (n) => n != 0,
+      orElse: () => a.index.compareTo(b.index),
+    );
+  });
   return ranks.map((item) => item.peer).toList();
 }
 
 class FindMatchesScreen extends StatefulWidget {
   final String? initialSkill;
   final Future<List<UserModel>> Function(String)? search;
+  final Future<PeerPage> Function(String, String?)? fetchPage;
   final ValueChanged<UserModel>? onRequest;
   const FindMatchesScreen({
     super.key,
     this.initialSkill,
     this.search,
+    this.fetchPage,
     this.onRequest,
   });
 
@@ -56,7 +72,12 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
   bool searched = false;
   bool _isLoading = false;
 
-  Future<void> _searchMatches() async {
+  String? cursor;
+  final cache = <String, ({DateTime time, PeerPage page})>{};
+  String? owner;
+
+  Future<void> _searchMatches({bool more = false, bool refresh = false}) async {
+    if (_isLoading) return;
     if (_selectedSkill == null) return;
 
     setState(() {
@@ -64,14 +85,39 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
     });
 
     try {
-      final users =
-          await (widget.search?.call(_selectedSkill!) ??
-              UserService().searchUsersBySkill(_selectedSkill!));
-      if (!mounted) return;
+      final skill = _selectedSkill!;
       final me = context.read<AuthProvider?>()?.currentUser;
+      final saved = cache[skill];
+      final PeerPage page;
+      if (!more &&
+          !refresh &&
+          saved != null &&
+          DateTime.now().difference(saved.time) < const Duration(seconds: 60)) {
+        page = saved.page;
+      } else {
+        page = widget.search != null
+            ? (users: await widget.search!(skill), next: null)
+            : await (widget.fetchPage ?? UserService().peerPage)(
+                skill,
+                more ? cursor : null,
+              );
+      }
+      if (!mounted ||
+          context.read<AuthProvider?>()?.currentUser?.uid != me?.uid) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+      if (!more) {
+        if (cache.length >= 6) cache.remove(cache.keys.first);
+        cache[skill] = (time: DateTime.now(), page: page);
+      }
+      final users = [if (more) ..._matches, ...page.users];
       setState(() {
+        cursor = page.next;
         searched = true;
-        _matches = me == null ? users : rankPeers(me, users);
+        _matches = me == null
+            ? {for (final u in users) u.uid: u}.values.toList()
+            : rankPeers(me, users);
         _isLoading = false;
       });
     } catch (e) {
@@ -171,110 +217,144 @@ class _FindMatchesScreenState extends State<FindMatchesScreen> {
   @override
   Widget build(BuildContext context) {
     final me = context.watch<AuthProvider?>()?.currentUser;
+    if (owner != me?.uid) {
+      owner = me?.uid;
+      cache.clear();
+      _matches = [];
+      cursor = null;
+      searched = false;
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('Find Learning Partners')),
-      body: AmbientLight(child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'What do you want to learn?',
-              style: Theme.of(context).textTheme.titleLarge,
+      appBar: AppBar(
+        title: const Text('Find Learning Partners'),
+        actions: [
+          if (searched)
+            IconButton(
+              tooltip: 'Refresh partners',
+              onPressed: _isLoading
+                  ? null
+                  : () => _searchMatches(refresh: true),
+              icon: const Icon(Icons.refresh),
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _selectedSkill,
-              decoration: const InputDecoration(
-                labelText: 'Select a skill',
-                prefixIcon: Icon(Icons.school),
+        ],
+      ),
+      body: AmbientLight(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'What do you want to learn?',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              items: {if(widget.initialSkill!=null) widget.initialSkill!, ...AppConfig.popularSkills}.map((skill) {
-                return DropdownMenuItem(value: skill, child: Text(skill));
-              }).toList(),
-              onChanged: _isLoading
-                  ? null
-                  : (value) {
-                      setState(() {
-                        searched = false;
-                        _matches = [];
-                        _selectedSkill = value;
-                      });
-                    },
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _isLoading || _selectedSkill == null
-                  ? null
-                  : _searchMatches,
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Find Matches'),
-            ),
-            const SizedBox(height: 24),
-            Expanded(
-              child: _matches.isEmpty
-                  ? SingleChildScrollView(
-                      child: FeaturePanel(
-                        Scene.peers,
-                        searched ? 'No matches yet' : 'Meet a peer',
-                        searched
-                            ? 'Try another skill or post on the Learning Board.'
-                            : 'Choose a skill above to find someone who can teach it.',
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: _matches.length,
-                      itemBuilder: (context, index) {
-                        final user = _matches[index];
-                        final shared = me == null
-                            ? <String>[]
-                            : mutualSkills(me, user);
-                        return Card(
-                          color: [mint, sky, lilac, peach][index % 4],
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundImage: user.profileImageUrl != null
-                                  ? NetworkImage(user.profileImageUrl!)
-                                  : null,
-                              child: user.profileImageUrl == null
-                                  ? Text(
-                                      user.fullName.isEmpty
-                                          ? '?'
-                                          : user.fullName.characters.first,
-                                    )
-                                  : null,
-                            ),
-                            title: Text(user.fullName),
-                            subtitle: Text(
-                              shared.isNotEmpty
-                                  ? 'You can teach ${shared.first} in return'
-                                  : '⭐ ${user.averageRating.toStringAsFixed(1)} • Level ${user.level}',
-                            ),
-                            trailing: ElevatedButton(
-                              onPressed: () async {
-                                if (widget.onRequest != null) {
-                                  widget.onRequest!(user);
-                                } else {
-                                  await _requestExchange(user);
-                                }
-                              },
-                              child: const Text('Connect'),
-                            ),
-                          ),
-                        );
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _selectedSkill,
+                decoration: const InputDecoration(
+                  labelText: 'Select a skill',
+                  prefixIcon: Icon(Icons.school),
+                ),
+                items:
+                    {
+                      if (widget.initialSkill != null) widget.initialSkill!,
+                      ...?(me?.skillsToLearn),
+                      ...AppConfig.popularSkills,
+                    }.map((skill) {
+                      return DropdownMenuItem(value: skill, child: Text(skill));
+                    }).toList(),
+                onChanged: _isLoading
+                    ? null
+                    : (value) {
+                        setState(() {
+                          searched = false;
+                          cursor = null;
+                          _matches = [];
+                          _selectedSkill = value;
+                        });
                       },
-                    ),
-            ),
-          ],
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _isLoading || _selectedSkill == null
+                    ? null
+                    : _searchMatches,
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Find Matches'),
+              ),
+              const SizedBox(height: 24),
+              Expanded(
+                child: _matches.isEmpty && cursor == null
+                    ? SingleChildScrollView(
+                        child: FeaturePanel(
+                          Scene.peers,
+                          searched ? 'No matches yet' : 'Meet a peer',
+                          searched
+                              ? 'Try another skill or post on the Learning Board.'
+                              : 'Choose a skill above to find someone who can teach it.',
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _matches.length + (cursor == null ? 0 : 1),
+                        itemBuilder: (context, index) {
+                          if (index == _matches.length)
+                            return OutlinedButton(
+                              onPressed: _isLoading
+                                  ? null
+                                  : () => _searchMatches(more: true),
+                              child: const Text('Show more partners'),
+                            );
+                          final user = _matches[index];
+                          final shared = me == null
+                              ? <String>[]
+                              : mutualSkills(me, user);
+                          return Card(
+                            color: [mint, sky, lilac, peach][index % 4],
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundImage: user.profileImageUrl != null
+                                    ? NetworkImage(user.profileImageUrl!)
+                                    : null,
+                                child: user.profileImageUrl == null
+                                    ? Text(
+                                        user.fullName.isEmpty
+                                            ? '?'
+                                            : user.fullName.characters.first,
+                                      )
+                                    : null,
+                              ),
+                              title: Text(user.fullName),
+                              subtitle: Text(
+                                shared.isNotEmpty
+                                    ? 'You can teach ${shared.take(2).join(', ')} in return'
+                                    : '⭐ ${user.averageRating.toStringAsFixed(1)} • Level ${user.level}',
+                              ),
+                              trailing: ElevatedButton(
+                                onPressed: () async {
+                                  if (widget.onRequest != null) {
+                                    widget.onRequest!(user);
+                                  } else {
+                                    await _requestExchange(user);
+                                  }
+                                },
+                                child: const Text('Connect'),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
-      )),
+      ),
     );
   }
 }

@@ -1,6 +1,6 @@
+import 'practice_record.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'debrief.dart';
-import 'audio_interview.dart';
 import 'interview_voice.dart';
 import '../../core/design_system/light.dart';
 import 'dart:convert';
@@ -49,8 +49,8 @@ class _InterviewState extends State<Interview> {
     'Résumé or project (optional)',
   ];
   final fields = List.generate(5, (_) => TextEditingController());
-  String? previousReport, liveReport;
-  bool streaming = false;
+  String? previousReport;
+  bool headset = false;
   DateTime? passEnd;
   @override
   void initState() {
@@ -64,7 +64,7 @@ class _InterviewState extends State<Interview> {
     }
   }
 
-  bool voice = true, handsFree = false;
+  bool voice = true, handsFree = true;
   final scroll = ScrollController();
   bool advanced = false;
   final answer = TextEditingController();
@@ -158,30 +158,6 @@ class _InterviewState extends State<Interview> {
       notice = '';
     });
     try {
-      if (streaming && op == 'practice') {
-        final report = await Navigator.push<String>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AudioInterview(widget.h, {
-              'consent': true,
-              'round': round,
-              'company': v[0],
-              'role': v[1],
-              'experience': v[2],
-              'designation': v[3],
-              'resume': v[4],
-            }),
-          ),
-        );
-        if (!mounted) return;
-        consent = false;
-        if (report != null) {
-          liveReport = report;
-          history.add(report);
-          if (scroll.hasClients) scroll.jumpTo(0);
-        }
-        return;
-      }
       final result = await widget.h.request('interview', {
         'op': op,
         if (widget.slot != null) 'id': widget.slot!['id'],
@@ -227,6 +203,18 @@ class _InterviewState extends State<Interview> {
         }
         if (history.isNotEmpty) history.add(input);
         history.add(text);
+        final uid = widget.h.data['uid'];
+        if (history.length == 9 &&
+            uid is String &&
+            uid.isNotEmpty &&
+            ratings(text) != null) {
+          final saved = await PracticeRecord.save(uid, text);
+          if (!mounted) return;
+          if (!saved)
+            notice =
+                'Could not save scores on this device. You can copy the report.';
+          widget.h.changed();
+        }
         if (scroll.hasClients) scroll.jumpTo(0);
         answer.clear();
         remaining = result['left'];
@@ -255,9 +243,43 @@ class _InterviewState extends State<Interview> {
   Widget build(BuildContext context) {
     final slot = widget.slot;
     final host = slot?['hosting'] == true;
-    final done = history.length == 9 || liveReport != null;
+    final done = history.length == 9;
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          if (slot == null &&
+              widget.h.data['uid'] is String &&
+              (history.isEmpty || done))
+            IconButton(
+              tooltip: 'Score history',
+              icon: const Icon(Icons.history),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(
+                              title: const Text('Interview progress'),
+                            ),
+                            body: ListView(
+                              padding: const EdgeInsets.all(16),
+                              children: [
+                                StudyTip(
+                                  widget.h.data['uid'],
+                                  widget.h,
+                                  full: true,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                      widget.h.changed();
+                    },
+            ),
+        ],
         title: Text(slot == null ? 'Interview studio' : 'Interview brief'),
       ),
       body: AmbientLight(
@@ -325,14 +347,7 @@ class _InterviewState extends State<Interview> {
                     Wrap(
                       spacing: 8,
                       children: [
-                        for (final mode in [
-                          if (widget.h.data['audioInterview'] == true &&
-                              widget.h.premium)
-                            'Stream',
-                          'Live call',
-                          'Voice',
-                          'Type',
-                        ])
+                        for (final mode in ['Live call', 'Voice', 'Type'])
                           ChoiceChip(
                             showCheckmark: false,
                             avatar: Icon(
@@ -346,9 +361,7 @@ class _InterviewState extends State<Interview> {
                             label: Text(mode),
                             selected:
                                 mode ==
-                                (streaming
-                                    ? 'Stream'
-                                    : handsFree
+                                (handsFree
                                     ? 'Live call'
                                     : voice
                                     ? 'Voice'
@@ -356,8 +369,7 @@ class _InterviewState extends State<Interview> {
                             onSelected: busy
                                 ? null
                                 : (_) => setState(() {
-                                    streaming = mode == 'Stream';
-                                    if (streaming) advanced = false;
+                                    headset = false;
                                     handsFree = mode == 'Live call';
                                     voice = mode != 'Type';
                                     consent = false;
@@ -369,15 +381,27 @@ class _InterviewState extends State<Interview> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          streaming
-                              ? 'Continuous voice · 9 min · One start per hour. Audio and profile go to the AI provider.'
-                              : handsFree
-                              ? 'Mic on during questions. Answers send after 2 seconds. Use headphones. Speech may be processed online.'
+                          handsFree
+                              ? headset
+                                    ? 'Mic on during questions. Answers send after 2 seconds. Speech may be processed online.'
+                                    : 'Mic opens after each question. Answers send after 2 seconds. Speech may be processed online.'
                               : 'Speak across pauses. Tap Finish answer, then send. Speech may be processed online.',
                         ),
                       ),
                   ],
-                  if (slot == null && widget.h.premium && !streaming)
+                  if (slot == null && handsFree)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Interrupt with headphones'),
+                      value: headset,
+                      onChanged: busy
+                          ? null
+                          : (v) => setState(() {
+                              headset = v;
+                              consent = false;
+                            }),
+                    ),
+                  if (slot == null && widget.h.premium)
                     SwitchListTile(
                       title: const Text('Advanced case simulation'),
                       subtitle: const Text(
@@ -432,9 +456,7 @@ class _InterviewState extends State<Interview> {
                         : (x) => setState(() => consent = x == true),
                     title: Text(
                       slot == null
-                          ? streaming
-                                ? 'Stream my microphone and share my profile for this interview.'
-                                : 'Send my profile, answers and any selected feedback to the AI provider for this mock.'
+                          ? 'Send my profile, answers and any selected feedback to the AI provider for this mock.'
                           : 'Share with this booked interviewer for up to 7 days or until the session ends, whichever comes first.',
                     ),
                   ),
@@ -461,7 +483,7 @@ class _InterviewState extends State<Interview> {
                         setState(() {
                           previousReport = history.last;
                           history.clear();
-                          liveReport = null;
+
                           consent = false;
                           notice = '';
                           advanced = false;
@@ -486,6 +508,7 @@ class _InterviewState extends State<Interview> {
                     VoiceTurn(
                       key: ValueKey(history.length),
                       handsFree: handsFree,
+                      allowOverlap: headset,
                       question: history.last,
                       answer: answer,
                       busy: busy,
@@ -531,7 +554,7 @@ class _InterviewState extends State<Interview> {
                   FilledButton(
                     onPressed: () => setState(() {
                       history.clear();
-                      liveReport = null;
+
                       previousReport = null;
                       notice = '';
                       consent = false;
@@ -547,9 +570,7 @@ class _InterviewState extends State<Interview> {
                       slot != null
                           ? 'Share brief'
                           : history.isEmpty
-                          ? streaming
-                                ? 'Start streaming'
-                                : handsFree
+                          ? handsFree
                                 ? 'Start live call'
                                 : 'Start mock'
                           : history.length == 7
@@ -567,7 +588,7 @@ class _InterviewState extends State<Interview> {
                 TextButton(
                   onPressed: () => setState(() {
                     history.clear();
-                    liveReport = null;
+
                     answer.clear();
                     consent = false;
                     notice = '';

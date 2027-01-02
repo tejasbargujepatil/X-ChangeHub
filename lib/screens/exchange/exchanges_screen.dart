@@ -1,3 +1,5 @@
+import 'package:url_launcher/url_launcher.dart';
+import '../../services/exchange_calendar.dart';
 import '../../core/design_system/light.dart';
 import '../growth/practice.dart';
 import 'find_matches_screen.dart';
@@ -324,7 +326,7 @@ class _ExchangesScreenState extends State<ExchangesScreen>
             if (exchange.message != null) ...[
               const SizedBox(height: 12),
               Text(
-                exchange.message!,
+                displayProposal(exchange.message!),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
@@ -358,6 +360,13 @@ class _ExchangesScreenState extends State<ExchangesScreen>
                   ],
                 ),
               ),
+              if(exchange.scheduledTime!.isAfter(DateTime.now()))
+                TextButton.icon(icon:const Icon(Icons.event_available),label:const Text('Set reminder in Google Calendar'),onPressed:()async{
+                  try{
+                    if(await launchUrl(reminder(exchange.scheduledTime!,exchange.duration??15)))return;
+                  }catch(_){}
+                  if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not open Google Calendar.')));
+                }),
             ],
 
             const SizedBox(height: 12),

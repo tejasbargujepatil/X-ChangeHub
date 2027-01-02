@@ -121,6 +121,22 @@ class Membership extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 16),
+                      if (!active) ...[
+                        const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.record_voice_over_rounded),
+                          title: Text('Unlimited standard AI interviews'),
+                          subtitle: Text(
+                            'Practise each round, review feedback and try again. Advanced simulations and human sessions cost extra.',
+                          ),
+                        ),
+                        const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.video_call_rounded),
+                          title: Text('Unlimited peer video time'),
+                          subtitle: Text('Free includes 15 minutes each day.'),
+                        ),
+                      ],
                       if (h.error != null)
                         const Text('Membership could not be refreshed.')
                       else if (!active && billing.available)

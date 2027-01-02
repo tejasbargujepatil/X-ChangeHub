@@ -74,9 +74,21 @@ class _Sales extends StatelessWidget {
   Widget build(BuildContext context) {
     final play = summary['play'] as int;
     final web = summary['web'] as int;
+    String percent(int n,int total)=>total==0?'—':'${(100*n/total).toStringAsFixed(1)}%';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if(summary['weekly']!=null)...[
+          Text('Weekly learning activity',style:Theme.of(context).textTheme.titleMedium),
+          Text('${summary["weekly"]} active · ${summary["previous"]} last week'),
+          Text('${summary["returning"]} returned · ${percent(summary["returning"],summary["previous"])} retention'),
+          const Text('Practice days in the last 7 days compared with the previous 7.'),
+          const Divider(),
+          Text('First purchase · 30 days',style:Theme.of(context).textTheme.titleMedium),
+          Text('${summary["converted"]} of ${summary["eligible"]} learners · ${percent(summary["converted"],summary["eligible"])}'),
+          const Text('First receipt on or after the first practice day in this window. Earlier buyers excluded. Days use India time.'),
+          const Divider(),
+        ],
         Text('Prepaid purchases · Last 30 days',
             style: Theme.of(context).textTheme.titleMedium),
         Text('₹${(play + web) * 499} at list price',

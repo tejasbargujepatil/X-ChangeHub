@@ -13,6 +13,19 @@ class DailyMission extends StatelessWidget {
   final List<String> skills;
   final ValueChanged<int> open;
 
+  // A rolling practice run allows a single rest day between active days.
+  static int flexibleRun(List week) {
+    var days = 0, gaps = 0;
+    for (final active in week.reversed.take(7)) {
+      if (active == true) {
+        days++;
+      } else if (++gaps > 1) {
+        break;
+      }
+    }
+    return days;
+  }
+
   static List<bool> progress(Iterable sources) {
     final done = sources.whereType<String>().toSet();
     return [
@@ -165,6 +178,19 @@ class DailyMission extends StatelessWidget {
                 ),
               ],
             ),
+            if (week is List &&
+                flexibleRun(week) > (daily['streak'] ?? 0) &&
+                flexibleRun(week) > 1)
+              Text(
+                'Rest day used · ${flexibleRun(week)} practice days connected this week',
+                style: const TextStyle(color: Color(0xff9bf5da)),
+              ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: (count / 5).clamp(0.0, 1.0),
+              color: const Color(0xff9bf5da),
+            ),
+            const SizedBox(height: 8),
             Text(
               count >= 5
                   ? '★  Five-day club  ·  $count active days in the last 7'
